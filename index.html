@@ -1256,7 +1256,7 @@
           <li><strong>Replier les blocs</strong> : touche le titre « ➕ Ajouter une dépense/recette », « 📋 Opérations de la période » ou « 🔁 Opérations récurrentes » pour le replier ou le déplier, indépendamment les uns des autres ; dans la page Patrimoine, chaque rubrique (comptes, rapprochement, épargne, crédit…) se replie de la même façon (l'appli s'en souvient sur cet appareil). Le bouton bleu « + » reste disponible même replié. <strong>🔄 Synchroniser</strong>, sous le choix de période, lance une synchronisation tout de suite.</li>
           <li><strong>Filtrer les opérations par date</strong> : dans « 📋 Opérations de la période », <em>Du … au …</em> limite la liste à un intervalle de dates, et <em>Mois civil</em> affiche les opérations d'un mois du 1er au dernier jour, même si elles sont dans deux périodes de paie. Les deux se combinent avec les autres filtres, une ligne résume le nombre d'opérations et leurs totaux, et ✕ Réinitialiser remet tout à zéro. Les totaux du haut de page ne changent pas, et tu peux modifier ou supprimer les lignes d'un mois passé comme d'habitude.</li>
           <li><strong>Ordre du formulaire et nouvelle catégorie</strong> : le type (dépense, recette, virement) vient juste après la date. Dans la liste des catégories, « ➕ Nouvelle catégorie… » demande un nom, le groupe du Budget et, si tu veux, un montant mensuel prévu : la catégorie est ajoutée à la page Budget et utilisée tout de suite.</li>
-          <li><strong>🔎 Rechercher une opération</strong> (page Mois) : cherche dans toutes les périodes par libellé, montant, dates, type, catégorie et compte, pour savoir si quelque chose est déjà saisi ; « Détecter les doublons » liste les opérations identiques. En saisissant un libellé et un montant, une ligne « ⚠ Déjà saisi ? » t'avertit si une opération proche existe (sans rien bloquer).</li>
+          <li><strong>🔎 Rechercher une opération</strong> (page Mois) : cherche dans toutes les périodes par libellé, montant, dates, type, catégorie et compte, pour savoir si quelque chose est déjà saisi ; « Détecter les doublons » liste les opérations identiques, et chaque résultat a un bouton « Supprimer » (annulable juste après). En saisissant un libellé et un montant, une ligne « ⚠ Déjà saisi ? » t'avertit si une opération proche existe (sans rien bloquer).</li>
           <li><strong>Libellés déjà utilisés</strong> : en tapant un libellé déjà utilisé, la catégorie et le compte se remplissent ; choisis-le dans la liste pour récupérer aussi le dernier montant.</li>
           <li><strong>🔁 Récurrentes</strong> : déclare-les sous le tableau avec leur jour du mois. En mode <strong>🔁 automatique</strong>, chacune s'inscrit toute seule le jour prévu (à l'ouverture de l'appli, sur un seul appareil même si tu en as plusieurs) ; en mode <strong>≈ montant à vérifier</strong>, elle s'inscrit avec le montant prévu, marquée « à vérifier » jusqu'à ce que tu la corriges (✏️) ou qu'un import de relevé la confirme ; en mode <strong>✋ manuel</strong>, rien ne se fait seul (bouton « Insérer les récurrentes »). Une ligne automatique supprimée ne revient pas pour cette période. Le bouton 🔁 d'une ligne crée une récurrente à partir de cette ligne.</li>
           <li><strong>Retirer de l'épargne</strong> (Livret A, LLDS, ou tout compte de Patrimoine → Épargne) : type <em>Virement</em>, compte source = ton compte d'épargne (rubrique « Depuis un compte d'épargne » du menu Compte), destinataire = le compte courant. Dans le bloc d'un compte, choisis « ← 💰 … » dans le menu destinataire ; dans les récurrentes, le compte d'épargne comme source. Le compte courant est crédité, l'épargne estimée diminue, et ce n'est pas compté comme une recette.</li>
@@ -5448,6 +5448,7 @@ document.addEventListener('input', (e) => {
 });
 
 // ---------- recherche d'opérations ----------
+let searchMode = 'search';
 function renderSearchOptions() {
   const cat = document.getElementById('srch-cat'), acc = document.getElementById('srch-acc');
   if (!cat || !acc) return;
@@ -5476,6 +5477,15 @@ function searchResultRows(list, summaryText) {
     b.type = 'button'; b.className = 'quick-restore'; b.textContent = 'Voir / modifier';
     b.onclick = () => { currentMonth = x.m; if (!history[currentMonth]) history[currentMonth] = []; renderMonthLabel(); renderExpenseList(); startEditExpense(e, x.m); };
     row.appendChild(b);
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'quick-restore'; del.style.color = 'var(--accent-bad)';
+    del.textContent = e.isTransfer ? 'Supprimer le virement' : 'Supprimer';
+    del.title = 'Supprime cette opération (tu peux annuler juste après)';
+    del.onclick = () => {
+      deleteEntryWithUndo(e, { month: x.m });
+      if (searchMode === 'dups') findDuplicates(); else runSearch();
+    };
+    row.appendChild(del);
     box.appendChild(row);
   });
   if (list.length > 200) { const m = document.createElement('p'); m.className = 'sync-help'; m.textContent = `… ${list.length - 200} autres résultats : précise ta recherche.`; box.appendChild(m); }
@@ -5500,6 +5510,7 @@ function runSearch() {
     list.push({ e, m });
   }));
   list.sort((a, b) => (b.e.date || '').localeCompare(a.e.date || ''));
+  searchMode = 'search';
   searchResultRows(list, (n, inc, exp) => n ? `${n} opération${n > 1 ? 's' : ''} · dépenses ${fmt2(exp)} · recettes ${fmt2(inc)}` : 'Aucune opération trouvée : elle n\'est sans doute pas encore saisie.');
 }
 function resetSearch() {
@@ -5517,8 +5528,9 @@ function findDuplicates() {
   }));
   const list = [];
   Object.keys(byKey).forEach(k => { if (byKey[k].length > 1) list.push(...byKey[k]); });
-  list.sort((a, b) => (b.e.date || '').localeCompare(a.e.date || ''));
-  searchResultRows(list, (n) => n ? `${n} opérations en double possible (même date, montant, libellé et compte). Ouvre chacune pour en supprimer une si c'est bien une erreur.` : '✓ Aucun doublon exact trouvé.');
+  list.sort((a, b) => (b.e.date || '').localeCompare(a.e.date || '') || normTxt(a.e.label).localeCompare(normTxt(b.e.label)) || (a.e.amount - b.e.amount));
+  searchMode = 'dups';
+  searchResultRows(list, (n) => n ? `${n} opérations en double possible (même date, montant, libellé et compte). Utilise « Supprimer » sur celle en trop (tu peux annuler juste après).` : '✓ Aucun doublon exact trouvé.');
 }
 ['srch-text', 'srch-min', 'srch-max', 'srch-from', 'srch-to', 'srch-type', 'srch-cat', 'srch-acc'].forEach(id => {
   document.addEventListener('input', (e) => { if (e.target && e.target.id === id) runSearch(); });
@@ -6913,7 +6925,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 17; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 18; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
