@@ -197,6 +197,13 @@
   .quick-chip-wrap .quick-chip { padding-right: 30px !important; }
   .quick-chip-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; min-height: 22px !important; min-width: 22px !important; border: none; border-radius: 50%; background: var(--bg); color: var(--text-secondary); font-size: 10px; line-height: 1; cursor: pointer; padding: 0; }
   .quick-restore { border: none; background: none; color: var(--accent); font-size: 12px; cursor: pointer; padding: 4px 6px; }
+  .dup-note { display: none; flex: 1 0 100%; font-size: 12px; color: #b9770e; background: rgba(237,161,0,0.12); border-radius: 8px; padding: 6px 10px; }
+  #nc-overlay { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); padding: 12px; }
+  #nc-overlay.show { display: flex; }
+  #nc-overlay .bp-bx { background: var(--card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+  #nc-overlay h3 { margin: 0 0 4px; font-size: 17px; }
+  #nc-overlay .bp-help { font-size: 12px; color: var(--text-secondary); margin: 0 0 12px; }
+  #nc-overlay input, #nc-overlay select { width: 100%; box-sizing: border-box; margin-top: 4px; }
   #bp-overlay { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); padding: 12px; }
   #bp-overlay.show { display: flex; }
   #bp-box { background: var(--card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
@@ -702,19 +709,37 @@
         <summary><h2>➕ Ajouter une dépense/recette</h2></summary>
       <div class="expense-form">
         <input type="date" id="expense-date" placeholder="Date">
-        <select id="expense-category"></select>
-        <select id="expense-account"></select>
-        <input type="text" id="expense-label" list="label-suggestions" autocomplete="off" placeholder="Libellé (ex: Repas restaurant)">
-        <input type="number" id="expense-amount" placeholder="Montant (€)" step="0.01" min="0">
         <select id="expense-type" onchange="toggleTransferFields('expense')">
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
           <option value="transfer">Virement vers un compte</option>
         </select>
+        <select id="expense-category"></select>
+        <select id="expense-account"></select>
+        <input type="text" id="expense-label" list="label-suggestions" autocomplete="off" placeholder="Libellé (ex: Repas restaurant)">
+        <input type="number" id="expense-amount" placeholder="Montant (€)" step="0.01" min="0">
         <select id="expense-to-account" style="display:none;" title="Compte destinataire du virement"></select>
         <button id="expense-submit-btn" onclick="addExpense()">Ajouter</button>
         <button id="expense-cancel-btn" onclick="cancelEditExpense()" style="display:none; background:var(--bg); color:var(--text-secondary); border:1px solid var(--border);">Annuler</button>
       </div>
+      </details>
+      <details class="sub" id="sub-search">
+        <summary><h2>🔎 Rechercher une opération</h2></summary>
+        <p class="sync-help" style="margin:0 0 8px;">Cherche dans <strong>toutes les périodes</strong> pour savoir si une opération est déjà saisie.</p>
+        <div class="history-toolbar" id="srch-form">
+          <label>Libellé <input type="text" id="srch-text" placeholder="contient…" autocomplete="off"></label>
+          <label>Montant de <input type="number" id="srch-min" step="0.01" min="0" style="width:90px;"></label>
+          <label>à <input type="number" id="srch-max" step="0.01" min="0" style="width:90px;"></label>
+          <label>Du <input type="date" id="srch-from"></label>
+          <label>au <input type="date" id="srch-to"></label>
+          <label>Type <select id="srch-type"><option value="all">Tous</option><option value="expense">Dépenses</option><option value="income">Recettes</option><option value="transfer">Virements</option></select></label>
+          <label>Catégorie <select id="srch-cat"></select></label>
+          <label>Compte <select id="srch-acc"></select></label>
+          <button type="button" class="export-btn sync-secondary" onclick="resetSearch()">✕ Réinitialiser</button>
+          <button type="button" class="export-btn" onclick="findDuplicates()">Détecter les doublons</button>
+        </div>
+        <p class="sync-help" id="srch-summary" style="margin:0 0 8px;"></p>
+        <div id="srch-results"></div>
       </details>
       <details class="sub" id="sub-list" open>
         <summary><h2>📋 Opérations de la période</h2></summary>
@@ -1230,6 +1255,8 @@
           <li><strong>Solde du mois</strong> : calculé à partir de tes comptes (somme de leurs soldes de départ, recettes, dépenses, versements d'épargne déduits). Le solde de départ de chaque compte se règle dans son bloc : automatique (report de la période précédente) ou saisi à la main pour démarrer ton suivi ; une valeur saisie pour une période pas encore commencée propose « ↺ Revenir au report automatique ».</li>
           <li><strong>Replier les blocs</strong> : touche le titre « ➕ Ajouter une dépense/recette », « 📋 Opérations de la période » ou « 🔁 Opérations récurrentes » pour le replier ou le déplier, indépendamment les uns des autres ; dans la page Patrimoine, chaque rubrique (comptes, rapprochement, épargne, crédit…) se replie de la même façon (l'appli s'en souvient sur cet appareil). Le bouton bleu « + » reste disponible même replié. <strong>🔄 Synchroniser</strong>, sous le choix de période, lance une synchronisation tout de suite.</li>
           <li><strong>Filtrer les opérations par date</strong> : dans « 📋 Opérations de la période », <em>Du … au …</em> limite la liste à un intervalle de dates, et <em>Mois civil</em> affiche les opérations d'un mois du 1er au dernier jour, même si elles sont dans deux périodes de paie. Les deux se combinent avec les autres filtres, une ligne résume le nombre d'opérations et leurs totaux, et ✕ Réinitialiser remet tout à zéro. Les totaux du haut de page ne changent pas, et tu peux modifier ou supprimer les lignes d'un mois passé comme d'habitude.</li>
+          <li><strong>Ordre du formulaire et nouvelle catégorie</strong> : le type (dépense, recette, virement) vient juste après la date. Dans la liste des catégories, « ➕ Nouvelle catégorie… » demande un nom, le groupe du Budget et, si tu veux, un montant mensuel prévu : la catégorie est ajoutée à la page Budget et utilisée tout de suite.</li>
+          <li><strong>🔎 Rechercher une opération</strong> (page Mois) : cherche dans toutes les périodes par libellé, montant, dates, type, catégorie et compte, pour savoir si quelque chose est déjà saisi ; « Détecter les doublons » liste les opérations identiques. En saisissant un libellé et un montant, une ligne « ⚠ Déjà saisi ? » t'avertit si une opération proche existe (sans rien bloquer).</li>
           <li><strong>Libellés déjà utilisés</strong> : en tapant un libellé déjà utilisé, la catégorie et le compte se remplissent ; choisis-le dans la liste pour récupérer aussi le dernier montant.</li>
           <li><strong>🔁 Récurrentes</strong> : déclare-les sous le tableau avec leur jour du mois. En mode <strong>🔁 automatique</strong>, chacune s'inscrit toute seule le jour prévu (à l'ouverture de l'appli, sur un seul appareil même si tu en as plusieurs) ; en mode <strong>≈ montant à vérifier</strong>, elle s'inscrit avec le montant prévu, marquée « à vérifier » jusqu'à ce que tu la corriges (✏️) ou qu'un import de relevé la confirme ; en mode <strong>✋ manuel</strong>, rien ne se fait seul (bouton « Insérer les récurrentes »). Une ligne automatique supprimée ne revient pas pour cette période. Le bouton 🔁 d'une ligne crée une récurrente à partir de cette ligne.</li>
           <li><strong>Retirer de l'épargne</strong> (Livret A, LLDS, ou tout compte de Patrimoine → Épargne) : type <em>Virement</em>, compte source = ton compte d'épargne (rubrique « Depuis un compte d'épargne » du menu Compte), destinataire = le compte courant. Dans le bloc d'un compte, choisis « ← 💰 … » dans le menu destinataire ; dans les récurrentes, le compte d'épargne comme source. Le compte courant est crédité, l'épargne estimée diminue, et ce n'est pas compté comme une recette.</li>
@@ -2672,6 +2699,11 @@ function renderExpenseCategoryOptions() {
   autreOpt.textContent = 'Autre';
   specialOptgroup.appendChild(autreOpt);
 
+  const newOpt = document.createElement('option');
+  newOpt.value = '__new__';
+  newOpt.textContent = '➕ Nouvelle catégorie…';
+  specialOptgroup.appendChild(newOpt);
+
   select.appendChild(specialOptgroup);
   if (previousValue && Array.from(select.options).some(o => o.value === previousValue)) {
     select.value = previousValue;
@@ -3036,6 +3068,7 @@ function renderExpenseList() {
   rebuildTransferIndex();
   renderMonthSummary();
   try { renderBalanceGap(); } catch (e) { console.warn(e); }
+  try { renderSearchOptions(); } catch (e) { console.warn(e); }
   renderAccountBreakdown();
   renderAccountPanels();
   renderRecurringList();
@@ -3395,14 +3428,14 @@ function buildAccountPanel(acc) {
       <h2>Opérations — ${esc(acc.label)}</h2>
       <div class="expense-form">
         <input type="date" id="${p}-date">
-        <select id="${p}-category"></select>
-        <input type="text" id="${p}-label" list="label-suggestions" autocomplete="off" placeholder="Libellé">
-        <input type="number" id="${p}-amount" placeholder="Montant (€)" step="0.01" min="0">
         <select id="${p}-type">
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
           <option value="transfer">Virement vers un autre compte</option>
         </select>
+        <select id="${p}-category"></select>
+        <input type="text" id="${p}-label" list="label-suggestions" autocomplete="off" placeholder="Libellé">
+        <input type="number" id="${p}-amount" placeholder="Montant (€)" step="0.01" min="0">
         <select id="${p}-to-account" style="display:none;"><option value="">Compte destinataire…</option>${otherOptions}${savingsAccounts.length ? '<optgroup label="Recevoir depuis un compte d\'épargne" data-from-sav="1">' + savingsAccounts.map(a => `<option value="from-sav:${esc(a.id)}">← 💰 ${esc(a.label)}</option>`).join('') + '</optgroup>' : ''}</select>
         <button type="button" id="${p}-submit-btn">Ajouter</button>
         <button type="button" id="${p}-cancel-btn" style="display:none; background:var(--bg); color:var(--text-secondary); border:1px solid var(--border);">Annuler</button>
@@ -3744,6 +3777,8 @@ function syncRecurringFormOptions() {
     if (prev && Array.from(dst.options).some(o => o.value === prev)) dst.value = prev;
   };
   copy('expense-category', 'rec-category');
+  const rc = document.getElementById('rec-category');
+  if (rc) rc.querySelectorAll('option[value="__new__"]').forEach(o => o.remove());
   copy('expense-account', 'rec-account');
   const ra = document.getElementById('rec-account');
   if (ra) ra.querySelectorAll('optgroup[data-sav-src]').forEach(o => o.remove());
@@ -5308,6 +5343,188 @@ function renderMonthHero() {
   });
 }
 
+// ---------- nouvelle catégorie à la saisie ----------
+function openNewCategory(select) {
+  let ov = document.getElementById('nc-overlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'nc-overlay';
+    ov.className = 'bp-ov';
+    ov.innerHTML = '<div class="bp-bx" role="dialog" aria-modal="true"></div>';
+    ov.addEventListener('click', e => { if (e.target === ov) cancelNewCategory(); });
+    document.body.appendChild(ov);
+  }
+  const prefix = (select.id || '').replace(/-category$/, '');
+  const typeEl = formEl(prefix, 'type');
+  const isIncome = typeEl && typeEl.value === 'income';
+  const gs = groups.filter(g => isIncome ? g.type === 'income' : g.type !== 'income');
+  const box = ov.firstChild;
+  box.innerHTML = `<h3>➕ Nouvelle catégorie</h3>
+    <p class="bp-help">Elle sera ajoutée à ton <strong>Budget</strong> (page Budget) et utilisée pour cette opération.</p>
+    <div class="bp-row"><label style="font-size:12px;">Nom</label><input type="text" id="nc-name" autocomplete="off" placeholder="ex : Animaux"></div>
+    <div class="bp-row"><label style="font-size:12px;">Groupe du Budget</label>
+      <select id="nc-group"><option value="">Choisir un groupe…</option>${gs.map(g => `<option value="${esc(g.title)}">${esc(g.title)}</option>`).join('')}</select></div>
+    <div class="bp-row"><label style="font-size:12px;">Montant mensuel prévu (facultatif)</label><input type="number" id="nc-planned" step="1" min="0" placeholder="0"></div>
+    <p class="sync-help" id="nc-err" style="color:var(--accent-bad); margin:0;"></p>
+    <div class="bp-actions">
+      <button type="button" class="export-btn" onclick="cancelNewCategory()">Annuler</button>
+      <button type="button" class="export-btn" id="nc-ok" style="background:var(--accent); color:#fff;">Créer</button>
+    </div>`;
+  ov.classList.add('show');
+  ov._select = select;
+  box.querySelector('#nc-ok').onclick = confirmNewCategory;
+  const n = box.querySelector('#nc-name'); try { n.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+}
+function cancelNewCategory() {
+  const ov = document.getElementById('nc-overlay');
+  if (!ov) return;
+  const sel = ov._select;
+  if (sel) sel.value = sel.dataset.last && Array.from(sel.options).some(o => o.value === sel.dataset.last) ? sel.dataset.last : 'autre';
+  ov.classList.remove('show');
+}
+function confirmNewCategory() {
+  const ov = document.getElementById('nc-overlay');
+  const name = (document.getElementById('nc-name').value || '').trim();
+  const gt = document.getElementById('nc-group').value;
+  const planned = parseFloat(document.getElementById('nc-planned').value);
+  const err = document.getElementById('nc-err');
+  if (!name) { err.textContent = 'Donne un nom à la catégorie.'; return; }
+  if (!gt) { err.textContent = 'Choisis le groupe du Budget.'; return; }
+  const norm = (x) => String(x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  if (items.some(it => norm(it.label) === norm(name))) { err.textContent = 'Une catégorie porte déjà ce nom.'; return; }
+  const group = groups.find(g => g.title === gt);
+  if (!group) { err.textContent = 'Groupe introuvable.'; return; }
+  addItemToGroup(group, name);
+  const item = group.items[group.items.length - 1];
+  if (!isNaN(planned) && planned > 0) {
+    item.value = planned;
+    if (planned > item.max) item.max = Math.ceil(planned * 1.5);
+    saveGroups();
+    const state = {}; items.forEach(it => { state[it.id] = it.value; });
+    saveState(state); renderControls(); update();
+  }
+  renderExpenseCategoryOptions();
+  const sel = ov._select;
+  if (sel) { sel.value = item.id; sel.dataset.last = item.id; }
+  ov.classList.remove('show');
+  showToast(`Catégorie « ${name} » ajoutée au Budget (${gt}).`);
+}
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (!t || t.tagName !== 'SELECT' || !/-category$/.test(t.id || '') || t.id === 'rec-category') return;
+  if (t.value === '__new__') openNewCategory(t); else t.dataset.last = t.value;
+});
+
+// ---------- doublon possible à la saisie ----------
+const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function dupCheck(form) {
+  const lab = form.querySelector('input[id$="-label"]');
+  const amtEl = form.querySelector('input[id$="-amount"]');
+  if (!lab || !amtEl) return;
+  const prefix = lab.id.replace(/-label$/, '');
+  let note = form.querySelector('.dup-note');
+  if (!note) { note = document.createElement('div'); note.className = 'dup-note'; form.appendChild(note); }
+  const amount = parseFloat(amtEl.value);
+  const text = normTxt(lab.value);
+  const date = (formEl(prefix, 'date') || {}).value || '';
+  note.style.display = 'none'; note.textContent = '';
+  if (isNaN(amount) || amount <= 0 || text.length < 3) return;
+  const found = [];
+  Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
+    if (e === editingEntry || Math.abs((e.amount || 0) - amount) > 0.005) return;
+    if (e.isTransfer && e.type === 'income') return;
+    const el = normTxt(e.label);
+    if (el === text || el.indexOf(text) > -1 || text.indexOf(el) > -1) found.push(e);
+  }));
+  if (!found.length) return;
+  found.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  note.innerHTML = '⚠ Déjà saisi ? ' + found.slice(0, 3).map(e => `${esc(e.label)} · ${fmt2(e.amount)} · ${esc(fmtDateFr(e.date))}${e.account ? ' · ' + esc(accountLabelById(e.account)) : ''}${e.date === date ? ' <strong>(même date)</strong>' : ''}`).join(' — ') + (found.length > 3 ? ` (+${found.length - 3})` : '');
+  note.style.display = 'block';
+}
+document.addEventListener('input', (e) => {
+  const t = e.target; if (!t || !t.closest) return;
+  const form = t.closest('.expense-form');
+  if (form && /-(label|amount|date)$/.test(t.id || '')) dupCheck(form);
+});
+
+// ---------- recherche d'opérations ----------
+function renderSearchOptions() {
+  const cat = document.getElementById('srch-cat'), acc = document.getElementById('srch-acc');
+  if (!cat || !acc) return;
+  const pc = cat.value, pa = acc.value;
+  let h = '<option value="all">Toutes</option>';
+  groups.forEach(g => { if (g.items.length) h += `<optgroup label="${esc(g.title)}">${g.items.map(i => `<option value="${esc(i.id)}">${esc(i.label)}</option>`).join('')}</optgroup>`; });
+  h += '<optgroup label="Autres catégories"><option value="remboursement">Remboursement</option><option value="autre">Autre</option></optgroup>';
+  cat.innerHTML = h; if (pc && Array.from(cat.options).some(o => o.value === pc)) cat.value = pc;
+  acc.innerHTML = '<option value="all">Tous</option>' + checkingAccounts.map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('') + '<option value="__none__">Sans compte</option>';
+  if (pa && Array.from(acc.options).some(o => o.value === pa)) acc.value = pa;
+}
+function searchResultRows(list, summaryText) {
+  const box = document.getElementById('srch-results'), sum = document.getElementById('srch-summary');
+  let inc = 0, exp = 0;
+  list.forEach(x => { if (x.e.isTransfer) return; if (x.e.type === 'income') inc += x.e.amount; else exp += x.e.amount; });
+  sum.textContent = summaryText(list.length, inc, exp);
+  box.innerHTML = '';
+  list.slice(0, 200).forEach(x => {
+    const e = x.e, row = document.createElement('div');
+    row.className = 'history-row';
+    row.style.cssText = 'display:flex; gap:8px; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-size:12px; flex-wrap:wrap;';
+    const sign = e.type === 'income' ? '+' : '−';
+    row.innerHTML = `<span style="flex:1; min-width:150px;"><strong>${esc(e.label || '')}</strong><br><span style="color:var(--text-secondary);">${esc(fmtDateFr(e.date))} · ${esc(getCategoryLabel(e.category))}${e.account ? ' · ' + esc(accountLabelById(e.account)) : ''}${e.isTransfer ? ' · virement' : ''} · ${esc(formatPeriodRange(x.m, cycleStartDay))}</span></span>
+      <span style="color:${e.type === 'income' ? 'var(--accent-good)' : 'var(--text-primary)'}; font-weight:600;">${sign}${fmt2(e.amount)}</span>`;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'quick-restore'; b.textContent = 'Voir / modifier';
+    b.onclick = () => { currentMonth = x.m; if (!history[currentMonth]) history[currentMonth] = []; renderMonthLabel(); renderExpenseList(); startEditExpense(e, x.m); };
+    row.appendChild(b);
+    box.appendChild(row);
+  });
+  if (list.length > 200) { const m = document.createElement('p'); m.className = 'sync-help'; m.textContent = `… ${list.length - 200} autres résultats : précise ta recherche.`; box.appendChild(m); }
+}
+function runSearch() {
+  const g = (id) => (document.getElementById(id) || {}).value || '';
+  const text = normTxt(g('srch-text')), min = parseFloat(g('srch-min')), max = parseFloat(g('srch-max'));
+  const from = g('srch-from'), to = g('srch-to'), type = g('srch-type') || 'all', cat = g('srch-cat') || 'all', acc = g('srch-acc') || 'all';
+  const active = text || !isNaN(min) || !isNaN(max) || from || to || type !== 'all' || cat !== 'all' || acc !== 'all';
+  const sum = document.getElementById('srch-summary');
+  if (!active) { document.getElementById('srch-results').innerHTML = ''; if (sum) sum.textContent = ''; return; }
+  const list = [];
+  Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
+    if (text && normTxt(e.label).indexOf(text) < 0) return;
+    if (!isNaN(min) && e.amount < min - 0.005) return;
+    if (!isNaN(max) && e.amount > max + 0.005) return;
+    if (from && (e.date || '') < from) return;
+    if (to && (e.date || '') > to) return;
+    if (type === 'transfer' ? !e.isTransfer : (type !== 'all' && (e.isTransfer || e.type !== type))) return;
+    if (cat !== 'all' && e.category !== cat) return;
+    if (acc === '__none__' ? !!e.account : (acc !== 'all' && e.account !== acc)) return;
+    list.push({ e, m });
+  }));
+  list.sort((a, b) => (b.e.date || '').localeCompare(a.e.date || ''));
+  searchResultRows(list, (n, inc, exp) => n ? `${n} opération${n > 1 ? 's' : ''} · dépenses ${fmt2(exp)} · recettes ${fmt2(inc)}` : 'Aucune opération trouvée : elle n\'est sans doute pas encore saisie.');
+}
+function resetSearch() {
+  ['srch-text', 'srch-min', 'srch-max', 'srch-from', 'srch-to'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['srch-type', 'srch-cat', 'srch-acc'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'all'; });
+  runSearch();
+}
+function findDuplicates() {
+  openFold('sub-search');
+  const byKey = {};
+  Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
+    if (e.isTransfer && e.type === 'income') return;
+    const k = [e.date, e.type, Math.round((e.amount || 0) * 100), normTxt(e.label), e.account || ''].join('|');
+    (byKey[k] = byKey[k] || []).push({ e, m });
+  }));
+  const list = [];
+  Object.keys(byKey).forEach(k => { if (byKey[k].length > 1) list.push(...byKey[k]); });
+  list.sort((a, b) => (b.e.date || '').localeCompare(a.e.date || ''));
+  searchResultRows(list, (n) => n ? `${n} opérations en double possible (même date, montant, libellé et compte). Ouvre chacune pour en supprimer une si c'est bien une erreur.` : '✓ Aucun doublon exact trouvé.');
+}
+['srch-text', 'srch-min', 'srch-max', 'srch-from', 'srch-to', 'srch-type', 'srch-cat', 'srch-acc'].forEach(id => {
+  document.addEventListener('input', (e) => { if (e.target && e.target.id === id) runSearch(); });
+  if (/^srch-(type|cat|acc)$/.test(id)) document.addEventListener('change', (e) => { if (e.target && e.target.id === id) runSearch(); });
+});
+
 // ---------- point sur les soldes (jour de paie) ----------
 function accountBalanceAt(accountId, dateStr) {
   const period = getPeriodKey(dateStr, cycleStartDay);
@@ -6696,7 +6913,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 16; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 17; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
