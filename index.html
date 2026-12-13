@@ -197,6 +197,18 @@
   .quick-chip-wrap .quick-chip { padding-right: 30px !important; }
   .quick-chip-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; min-height: 22px !important; min-width: 22px !important; border: none; border-radius: 50%; background: var(--bg); color: var(--text-secondary); font-size: 10px; line-height: 1; cursor: pointer; padding: 0; }
   .quick-restore { border: none; background: none; color: var(--accent); font-size: 12px; cursor: pointer; padding: 4px 6px; }
+  #bp-overlay { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); padding: 12px; }
+  #bp-overlay.show { display: flex; }
+  #bp-box { background: var(--card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 460px; max-height: 92vh; overflow-y: auto; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+  #bp-box h3 { margin: 0 0 4px; font-size: 17px; }
+  #bp-box .bp-help { font-size: 12px; color: var(--text-secondary); margin: 0 0 12px; line-height: 1.4; }
+  .bp-row { border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .bp-row .bp-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+  .bp-row .bp-calc { font-size: 11px; color: var(--text-secondary); }
+  .bp-row input { width: 100%; box-sizing: border-box; margin-top: 6px; }
+  .bp-row .bp-gap { font-size: 12px; margin-top: 6px; min-height: 16px; }
+  .bp-row .bp-adjust { margin-top: 6px; font-size: 12px; }
+  .bp-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
   .item-account-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--text-secondary); flex-wrap: wrap; }
   .item-account-row select { border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; font-size: 11px; background: var(--card); max-width: 190px; }
   .plan-row { display: grid; grid-template-columns: 1.3fr 2fr 90px 190px; gap: 8px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--border); font-size: 12px; }
@@ -674,6 +686,7 @@
         <div class="metric"><p class="label">Versements épargne</p><p class="value" id="month-savings">0 €</p></div>
         <div class="metric"><p class="label">Solde fin de mois</p><p class="value" id="month-ending-balance">0 €</p></div>
       </div>
+      <p style="margin:10px 0 0;"><button type="button" class="export-btn" onclick="openBalancePoint()">⚖️ Faire le point sur mes comptes</button></p>
       <p class="sync-help" id="month-sum-note" style="margin:10px 0 0;">Calculé à partir de tes comptes : solde de départ de chaque compte + ses opérations de la période. Les virements entre tes comptes s'annulent, les versements vers l'épargne sont déduits.</p>
       <p class="sync-help" id="month-manual-note" style="margin:6px 0 0;"></p>
     </div>
@@ -1227,6 +1240,7 @@
         <ul>
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>Virement entre comptes</strong> : type « Virement vers un compte » ; les deux écritures se créent toutes seules. Vers l'<strong>épargne</strong> (💰), il n'y a qu'une sortie du compte chèque, ajoutée aux versements de l'onglet Épargne. Un virement n'est ni une dépense ni une recette.</li>
+          <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment.</li>
           <li><strong>Rapprochement</strong> : en fin de période, saisis le solde réel de ta banque. L'appli affiche « ✓ rapproché » ou l'écart. « Caler le solde de départ de la période suivante » reprend ce solde réel.</li>
           <li><strong>Prévision</strong> : le tableau de rapprochement (page Patrimoine) estime le solde de fin de période avec les opérations encore à venir et t'alerte si un compte passe en négatif.</li>
         </ul>
@@ -3305,6 +3319,7 @@ function addExpense(prefix) {
   const bucket = getCategoryBucket(f.category);
   const accountLabel = f.account ? accountLabelById(f.account) : null;
   const keepRec = editingEntry && editingEntry.recurringId;
+  const wasEditing = !!editingEntry;
   removeEditedEntry();
   const period = getPeriodKey(f.date, cycleStartDay);
   if (!history[period]) history[period] = [];
@@ -3316,6 +3331,9 @@ function addExpense(prefix) {
   if (keepRec) newEntry.recurringId = keepRec;
   history[period].push(newEntry);
   finishEntrySave(prefix, period);
+  if (!wasEditing && !keepRec && f.type === 'income' && f.category === 'salaire' && !balancePoints[f.date]) {
+    setTimeout(() => { try { openBalancePoint(f.date); } catch (e) { console.warn(e); } }, 300);
+  }
 }
 
 function syncPanelCategoryOptions() {
@@ -3553,6 +3571,15 @@ function renderAccountPanel(acc) {
 // ------------------------------------------------------------------
 const RECURRING_KEY = 'budget-recurring-v1';
 const RECONCILIATION_KEY = 'budget-reconciliation-v1';
+const BALANCE_POINTS_KEY = 'budget-balance-points-v1';
+let balancePoints = {}; // { 'YYYY-MM-DD': { accountId: realBalance } }
+function loadBalancePoints() {
+  try { const raw = localStorage.getItem(BALANCE_POINTS_KEY); if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object') balancePoints = o; } } catch (e) { console.warn(e); }
+}
+function saveBalancePoints() {
+  scheduleModifiedCheck();
+  try { localStorage.setItem(BALANCE_POINTS_KEY, JSON.stringify(balancePoints)); } catch (e) { console.warn(e); }
+}
 const MIGRATIONS_KEY = 'budget-migrations-v1';
 const ENTRY_DEFAULTS_KEY = 'budget-entry-defaults-v1';
 let recurring = [];
@@ -5274,6 +5301,114 @@ function renderMonthHero() {
   });
 }
 
+// ---------- point sur les soldes (jour de paie) ----------
+function accountBalanceAt(accountId, dateStr) {
+  const period = getPeriodKey(dateStr, cycleStartDay);
+  let b = getAccountOpening(accountId, period);
+  (history[period] || []).forEach(e => {
+    if (e.account === accountId && (e.date || '') <= dateStr) b += e.type === 'income' ? e.amount : -e.amount;
+  });
+  return Math.round(b * 100) / 100;
+}
+function bpParse(v) {
+  const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+  return isNaN(n) ? null : n;
+}
+let bpDate = '';
+function openBalancePoint(dateStr) {
+  bpDate = dateStr || localToday();
+  let ov = document.getElementById('bp-overlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'bp-overlay';
+    ov.innerHTML = '<div id="bp-box" role="dialog" aria-modal="true" aria-labelledby="bp-title"></div>';
+    ov.addEventListener('click', e => { if (e.target === ov) closeBalancePoint(); });
+    document.body.appendChild(ov);
+  }
+  const box = document.getElementById('bp-box');
+  const saved = balancePoints[bpDate] || {};
+  box.innerHTML = `<h3 id="bp-title">⚖️ Point sur mes comptes</h3>
+    <p class="bp-help">Au <strong>${esc(fmtDateFr(bpDate))}</strong> : saisis le solde affiché par ta banque pour chaque compte (opérations du jour comprises). L'appli compare avec son propre calcul et t'indique l'écart.</p>
+    <div id="bp-rows"></div>
+    <div class="bp-actions">
+      <button type="button" class="export-btn" onclick="closeBalancePoint()">Plus tard</button>
+      <button type="button" class="export-btn" id="bp-save" style="background:var(--accent); color:#fff;">Enregistrer le point</button>
+    </div>`;
+  const rows = box.querySelector('#bp-rows');
+  checkingAccounts.forEach(acc => {
+    const calc = accountBalanceAt(acc.id, bpDate);
+    const row = document.createElement('div');
+    row.className = 'bp-row';
+    row.dataset.acc = acc.id;
+    row.innerHTML = `<div class="bp-top"><strong>${esc(acc.label)}</strong><span class="bp-calc">Calculé : ${fmt2(calc)}</span></div>
+      <input type="text" inputmode="decimal" autocomplete="off" placeholder="Solde réel de ta banque (€)" value="${saved[acc.id] !== undefined ? saved[acc.id] : ''}">
+      <div class="bp-gap"></div>`;
+    rows.appendChild(row);
+    const input = row.querySelector('input');
+    const gapEl = row.querySelector('.bp-gap');
+    const update = () => {
+      const real = bpParse(input.value);
+      gapEl.innerHTML = '';
+      if (real === null) return;
+      const gap = Math.round((real - calc) * 100) / 100;
+      if (Math.abs(gap) < 0.005) {
+        gapEl.textContent = '✓ Rapproché : le calcul correspond à ta banque.';
+        gapEl.style.color = 'var(--accent-good)';
+      } else {
+        gapEl.style.color = '#b9770e';
+        gapEl.textContent = `⚠ Écart de ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))} (réel − calculé). ` +
+          (gap > 0 ? 'Il manque sans doute une recette ou une entrée.' : 'Il manque sans doute une dépense ou une sortie.');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'quick-restore bp-adjust';
+        b.textContent = `Pré-remplir l'ajustement de ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))}`;
+        b.onclick = () => bpAdjust(acc.id, gap);
+        gapEl.appendChild(document.createElement('br')); gapEl.appendChild(b);
+      }
+    };
+    input.addEventListener('input', update);
+    update();
+  });
+  box.querySelector('#bp-save').onclick = saveBalancePointFromForm;
+  ov.classList.add('show');
+  const first = box.querySelector('input'); if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+}
+function closeBalancePoint() {
+  const ov = document.getElementById('bp-overlay');
+  if (ov) ov.classList.remove('show');
+}
+function saveBalancePointFromForm() {
+  const pt = {};
+  document.querySelectorAll('#bp-rows .bp-row').forEach(row => {
+    const v = bpParse(row.querySelector('input').value);
+    if (v !== null) pt[row.dataset.acc] = v;
+  });
+  if (!Object.keys(pt).length) { showToast('Aucun solde saisi : rien n\'a été enregistré.'); return; }
+  balancePoints[bpDate] = Object.assign({}, balancePoints[bpDate] || {}, pt);
+  saveBalancePoints();
+  closeBalancePoint();
+  let gaps = 0;
+  Object.keys(pt).forEach(id => { if (Math.abs(pt[id] - accountBalanceAt(id, bpDate)) >= 0.005) gaps++; });
+  showToast(gaps ? `Point enregistré. ${gaps} compte${gaps > 1 ? 's' : ''} avec un écart à ajuster.` : 'Point enregistré : tous les comptes sont rapprochés.');
+}
+function bpAdjust(accountId, gap) {
+  const pt = {};
+  document.querySelectorAll('#bp-rows .bp-row').forEach(row => {
+    const v = bpParse(row.querySelector('input').value);
+    if (v !== null) pt[row.dataset.acc] = v;
+  });
+  if (Object.keys(pt).length) { balancePoints[bpDate] = Object.assign({}, balancePoints[bpDate] || {}, pt); saveBalancePoints(); }
+  closeBalancePoint();
+  openQuickSheet();
+  const set = (suffix, val) => { const el = formEl('expense', suffix); if (el) el.value = val; };
+  set('type', gap > 0 ? 'income' : 'expense');
+  try { toggleTransferFields('expense'); } catch (e) { /* ignore */ }
+  set('date', bpDate);
+  set('category', 'autre');
+  set('account', accountId);
+  set('label', 'Ajustement de solde');
+  set('amount', String(Math.abs(gap)));
+}
+
 // ---------- quick-add sheet (floating + button) ----------
 var quickSheetOpen = false;
 const quickSheetHome = {};
@@ -6479,7 +6614,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 14; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 15; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -6502,7 +6637,7 @@ function snapshotData() {
   Object.keys(reconciliations).forEach(id => {
     if (Object.keys(reconciliations[id] || {}).length) realRecon[id] = reconciliations[id];
   });
-  return JSON.stringify([groups, realHistory, manualOpenings, acctOpenings, cycleStartDay, savingsHistory, savingsAccounts, checkingAccounts, recurring, realRecon, mortgage, payAccount]);
+  return JSON.stringify([groups, realHistory, manualOpenings, acctOpenings, cycleStartDay, savingsHistory, savingsAccounts, checkingAccounts, recurring, realRecon, mortgage, payAccount, balancePoints]);
 }
 
 function formatDateTimeFr(iso) {
@@ -7075,6 +7210,7 @@ function applyRestoredData(restored) {
   const rChecking = get(CHECKING_ACCOUNTS_KEY); if (rChecking) checkingAccounts = rChecking;
   recurring = get(RECURRING_KEY) || [];
   reconciliations = get(RECONCILIATION_KEY) || {};
+  balancePoints = get(BALANCE_POINTS_KEY) || {};
   mortgage = normalizeMortgage(get(MORTGAGE_KEY));
   if (restored[MIGRATIONS_KEY] !== undefined) {
     try { localStorage.setItem(MIGRATIONS_KEY, restored[MIGRATIONS_KEY]); } catch (e) { /* ignore */ }
@@ -7187,6 +7323,7 @@ function exportStandaloneHtml() {
   const seedRecurring = lit(recurring);
   const seedMortgage = lit(mortgage);
   const seedReconciliation = lit(reconciliations);
+  const seedBalancePoints = lit(balancePoints);
   let migRaw = null;
   try { migRaw = localStorage.getItem(MIGRATIONS_KEY); } catch (e) { /* ignore */ }
   const seedMigrations = lit(JSON.parse(migRaw || '{}'));
@@ -7219,6 +7356,7 @@ function exportStandaloneHtml() {
     localStorage.setItem(${JSON.stringify(RECURRING_KEY)}, ${seedRecurring});
     localStorage.setItem(${JSON.stringify(MORTGAGE_KEY)}, ${seedMortgage});
     localStorage.setItem(${JSON.stringify(RECONCILIATION_KEY)}, ${seedReconciliation});
+    localStorage.setItem(${JSON.stringify(BALANCE_POINTS_KEY)}, ${seedBalancePoints});
     localStorage.setItem(${JSON.stringify(MIGRATIONS_KEY)}, ${seedMigrations});
     ${seedLastModified ? `localStorage.setItem(${JSON.stringify(LAST_MODIFIED_KEY)}, ${seedLastModified});` : ''}
   }catch(e){}})();<\/script>\n`;
@@ -7254,6 +7392,8 @@ function clearAllData() {
   localStorage.removeItem(RECURRING_KEY);
   localStorage.removeItem(MORTGAGE_KEY);
   localStorage.removeItem(RECONCILIATION_KEY);
+  localStorage.removeItem(BALANCE_POINTS_KEY);
+  balancePoints = {};
   localStorage.removeItem(MIGRATIONS_KEY);
   localStorage.removeItem(ENTRY_DEFAULTS_KEY);
   localStorage.removeItem(LAST_EXPORT_KEY);
@@ -7310,7 +7450,7 @@ const SYNC_META_KEY = 'budget-sync-v1';
 const FIREBASE_VER = '12.11.0';
 const SYNC_DATA_KEYS = [GROUPS_STORAGE_KEY, STORAGE_KEY, HISTORY_STORAGE_KEY, OPENING_BALANCE_KEY, SETTINGS_KEY,
   SAVINGS_STORAGE_KEY, ACCOUNTS_STORAGE_KEY, CHECKING_ACCOUNTS_KEY, ACCOUNT_OPENING_KEY, RECURRING_KEY,
-  MORTGAGE_KEY, RECONCILIATION_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
+  MORTGAGE_KEY, RECONCILIATION_KEY, BALANCE_POINTS_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
 const SYNC_PBKDF2_ITER = 210000;
 const SYNC_MAX_BYTES = 900000;
 
@@ -7386,6 +7526,7 @@ function buildSyncPayload() {
   p[RECURRING_KEY] = JSON.stringify(recurring);
   p[MORTGAGE_KEY] = JSON.stringify(mortgage);
   p[RECONCILIATION_KEY] = JSON.stringify(reconciliations);
+  p[BALANCE_POINTS_KEY] = JSON.stringify(balancePoints);
   p[MIGRATIONS_KEY] = migRaw || '{}';
   if (lastModified) p[LAST_MODIFIED_KEY] = lastModified;
   return p;
@@ -8000,6 +8141,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadAccountOpeningBalances();
   loadRecurring();
   loadReconciliations();
+  loadBalancePoints();
   loadMortgage();
   renderControls();
   update();
