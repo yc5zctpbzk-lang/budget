@@ -1259,7 +1259,7 @@
           <li><strong>Filtrer les opérations par date</strong> : dans « 📋 Opérations de la période », <em>Du … au …</em> limite la liste à un intervalle de dates, et <em>Mois civil</em> affiche les opérations d'un mois du 1er au dernier jour, même si elles sont dans deux périodes de paie. Les deux se combinent avec les autres filtres, une ligne résume le nombre d'opérations et leurs totaux, et ✕ Réinitialiser remet tout à zéro. Les totaux du haut de page ne changent pas, et tu peux modifier ou supprimer les lignes d'un mois passé comme d'habitude.</li>
           <li><strong>Ordre du formulaire et nouvelle catégorie</strong> : le type (dépense, recette, virement) vient juste après la date. Dans la liste des catégories, « ➕ Nouvelle catégorie… » demande un nom, le groupe du Budget et, si tu veux, un montant mensuel prévu : la catégorie est ajoutée à la page Budget et utilisée tout de suite.</li>
           <li><strong>🔎 Rechercher une opération</strong> (page Mois) : cherche dans toutes les périodes par libellé, montant, dates, type, catégorie et compte, pour savoir si quelque chose est déjà saisi ; « Détecter les doublons » liste les opérations identiques, et chaque résultat a un bouton « Supprimer » (annulable juste après). En saisissant un libellé et un montant, une ligne « ⚠ Déjà saisi ? » t'avertit si une opération proche existe (sans rien bloquer).</li>
-          <li><strong>Libellés déjà utilisés</strong> : en tapant un libellé déjà utilisé, la catégorie et le compte se remplissent ; choisis-le dans la liste pour récupérer aussi le dernier montant.</li>
+          <li><strong>Libellés déjà utilisés</strong> : en tapant un libellé connu, l'appli ne change rien au formulaire (type, catégorie, compte) ; elle affiche seulement le dernier montant utilisé dans le champ « Montant ».</li>
           <li><strong>🔁 Récurrentes</strong> : déclare-les sous le tableau avec leur jour du mois. En mode <strong>🔁 automatique</strong>, chacune s'inscrit toute seule le jour prévu (à l'ouverture de l'appli, sur un seul appareil même si tu en as plusieurs) ; en mode <strong>≈ montant à vérifier</strong>, elle s'inscrit avec le montant prévu, marquée « à vérifier » jusqu'à ce que tu la corriges (✏️) ou qu'un import de relevé la confirme ; en mode <strong>✋ manuel</strong>, rien ne se fait seul (bouton « Insérer les récurrentes »). Une ligne automatique supprimée ne revient pas pour cette période. Le bouton 🔁 d'une ligne crée une récurrente à partir de cette ligne.</li>
           <li><strong>Retirer de l'épargne</strong> (Livret A, LLDS, ou tout compte de Patrimoine → Épargne) : type <em>Virement</em>, compte source = ton compte d'épargne (rubrique « Depuis un compte d'épargne » du menu Compte), destinataire = le compte courant. Dans le bloc d'un compte, choisis « ← 💰 … » dans le menu destinataire ; dans les récurrentes, le compte d'épargne comme source. Le compte courant est crédité, l'épargne estimée diminue, et ce n'est pas compté comme une recette.</li>
           <li><strong>Retrouver ses prélèvements</strong> : menu « Afficher » de la liste → « 🔁 Prélèvements » (tout ce qui revient chaque mois) ou « 🛒 Dépenses du quotidien » (le reste). Saisis un prélèvement comme une <em>Dépense</em> rattachée à son poste (Free, EDF…) et au compte débité, pas comme un virement : c'est ce qui le fait compter dans « dépensé », le Prévu vs réalisé et les graphiques.</li>
@@ -5900,9 +5900,8 @@ function fillFormFromEntry(prefix, found, withAmount) {
   toggleTransferFields(prefix);
 }
 
-// Picking a known label fills type / category / account. The amount is only written when the label was picked
-// from the suggestion list; after plain typing it is merely shown as a hint, so it can never get mixed up with
-// the digits the user is about to type.
+// Typing or picking a known label never changes the type, category, account or amount any more: it only shows
+// the last amount used with that label as a hint in the amount field.
 function autofillFromLabel(prefix, fromList) {
   if (editingEntry) return;
   const labelEl = formEl(prefix, 'label');
@@ -5913,9 +5912,7 @@ function autofillFromLabel(prefix, fromList) {
   const label = labelEl.value.trim();
   if (!label) return;
   const found = latestEntryWithLabel(label);
-  if (!found) return;
-  fillFormFromEntry(prefix, found, !!fromList);
-  if (!fromList) amountEl.placeholder = 'Dernier montant : ' + fmt(found.amount);
+  if (found) amountEl.placeholder = 'Dernier montant : ' + fmt(found.amount);
 }
 
 const QUICK_HIDDEN_KEY = 'budget-quick-hidden-v1';
@@ -7002,7 +6999,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 22; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 23; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
