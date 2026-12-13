@@ -713,6 +713,7 @@
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
           <option value="transfer">Virement vers un compte</option>
+          <option value="transfer-in">Virement depuis un compte</option>
         </select>
         <select id="expense-category"></select>
         <select id="expense-account"></select>
@@ -792,7 +793,8 @@
         <select id="rec-type" onchange="toggleRecurringTransfer()">
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
-          <option value="transfer">Virement</option>
+          <option value="transfer">Virement vers un compte</option>
+          <option value="transfer-in">Virement depuis un compte</option>
         </select>
         <select id="rec-category"></select>
         <select id="rec-account"></select>
@@ -1272,7 +1274,7 @@
         <summary>🏦 Comptes, virements et rapprochement</summary>
         <ul>
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
-          <li><strong>Virement entre comptes</strong> : type « Virement vers un compte » ; les deux écritures se créent toutes seules. Vers l'<strong>épargne</strong> (💰), il n'y a qu'une sortie du compte chèque, ajoutée aux versements de l'onglet Épargne. Un virement n'est ni une dépense ni une recette.</li>
+          <li><strong>Virement entre comptes</strong> : type « Virement vers un compte » (le compte choisi envoie) ou « Virement depuis un compte » (le compte choisi reçoit, et tu indiques le compte d'origine) ; les deux écritures se créent toutes seules. Vers l'<strong>épargne</strong> (💰), il n'y a qu'une sortie du compte chèque, ajoutée aux versements de l'onglet Épargne. Un virement n'est ni une dépense ni une recette.</li>
           <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
           <li><strong>Rapprochement</strong> : en fin de période, saisis le solde réel de ta banque. L'appli affiche « ✓ rapproché » ou l'écart. « Caler le solde de départ de la période suivante » reprend ce solde réel.</li>
           <li><strong>Prévision</strong> : le tableau de rapprochement (page Patrimoine) estime le solde de fin de période avec les opérations encore à venir et t'alerte si un compte passe en négatif.</li>
@@ -3180,10 +3182,17 @@ function setSavingsSourceGroup(sel, on) {
 function toggleTransferFields(prefix) {
   const typeEl = formEl(prefix, 'type');
   if (!typeEl) return;
-  const isTransfer = typeEl.value === 'transfer';
-  if (prefix === 'expense') setSavingsSourceGroup(formEl(prefix, 'account'), isTransfer);
+  const isIn = typeEl.value === 'transfer-in';
+  const isTransfer = typeEl.value === 'transfer' || isIn;
+  if (prefix === 'expense') setSavingsSourceGroup(formEl(prefix, 'account'), typeEl.value === 'transfer');
+  const acct = formEl(prefix, 'account');
+  if (acct) acct.title = isIn ? 'Compte qui reçoit le virement' : 'Compte';
   const to = formEl(prefix, 'to-account');
-  if (to) to.style.display = isTransfer ? '' : 'none';
+  if (to) {
+    to.style.display = isTransfer ? '' : 'none';
+    to.title = isIn ? 'Compte d\'origine du virement' : 'Compte destinataire du virement';
+    if (to.options.length && to.options[0].value === '') to.options[0].textContent = isIn ? 'Compte d\'origine…' : 'Compte destinataire…';
+  }
   const cat = formEl(prefix, 'category');
   if (cat) cat.style.display = isTransfer ? 'none' : '';
 }
@@ -3300,6 +3309,16 @@ function addExpense(prefix) {
   if (isNaN(f.amount) || f.amount <= 0) {
     alert('Merci de renseigner un montant valide (> 0).');
     return;
+  }
+
+  // « Virement depuis un compte » : on l'enregistre comme un virement du compte d'origine vers le compte qui reçoit
+  if (f.type === 'transfer-in') {
+    const src = f.toAccount, dest = f.account;
+    if (!src) { alert('Choisis le compte d\'origine du virement.'); return; }
+    if (!dest || dest.indexOf('sav:') === 0) { alert('Choisis le compte qui reçoit le virement (menu « Compte »).'); return; }
+    f.type = 'transfer';
+    f.account = src.replace(/^from-sav:/, 'sav:');
+    f.toAccount = dest;
   }
 
   // an expense filed under a savings item (with a destination savings account) is a transfer to savings
@@ -3432,6 +3451,7 @@ function buildAccountPanel(acc) {
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
           <option value="transfer">Virement vers un autre compte</option>
+          <option value="transfer-in">Virement depuis un autre compte</option>
         </select>
         <select id="${p}-category"></select>
         <input type="text" id="${p}-label" list="label-suggestions" autocomplete="off" placeholder="Libellé">
@@ -3789,9 +3809,12 @@ function syncRecurringFormOptions() {
 function toggleRecurringTransfer() {
   const t = document.getElementById('rec-type');
   if (!t) return;
-  const isT = t.value === 'transfer';
-  setSavingsSourceGroup(document.getElementById('rec-account'), isT);
-  document.getElementById('rec-to-account').style.display = isT ? '' : 'none';
+  const isIn = t.value === 'transfer-in';
+  const isT = t.value === 'transfer' || isIn;
+  setSavingsSourceGroup(document.getElementById('rec-account'), t.value === 'transfer');
+  const rto = document.getElementById('rec-to-account');
+  rto.style.display = isT ? '' : 'none';
+  if (rto.options.length && rto.options[0].value === '') rto.options[0].textContent = isIn ? 'Compte d\'origine…' : 'Compte destinataire…';
   document.getElementById('rec-category').style.display = isT ? 'none' : '';
 }
 
@@ -3906,12 +3929,20 @@ function renderRecurringList() {
 
 function readRecurringForm() {
   const v = (id) => document.getElementById(id).value;
-  const type = v('rec-type');
+  let type = v('rec-type');
+  let account = v('rec-account') || null;
+  let toAccount = type === 'transfer' || type === 'transfer-in' ? (v('rec-to-account') || null) : null;
+  if (type === 'transfer-in') { // « depuis un compte » : on enregistre le virement dans le sens source → destinataire
+    const dest = account;
+    account = toAccount ? toAccount.replace(/^from-sav:/, 'sav:') : null;
+    toAccount = dest;
+    type = 'transfer';
+  }
   return {
     type,
     category: type === 'transfer' ? 'virement' : (v('rec-category') || 'autre'),
-    account: v('rec-account') || null,
-    toAccount: type === 'transfer' ? (v('rec-to-account') || null) : null,
+    account,
+    toAccount,
     label: v('rec-label').trim(),
     amount: parseFloat(v('rec-amount')),
     day: parseInt(v('rec-day'), 10),
@@ -6925,7 +6956,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 19; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 20; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
