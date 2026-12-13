@@ -681,10 +681,6 @@
     <div class="section">
       <details class="sub" id="sub-add" open>
         <summary><h2>➕ Ajouter une dépense/recette</h2></summary>
-      <div id="quick-entry-wrap" style="display:none;">
-        <p style="font-size:11px; color:var(--text-secondary); margin:0 0 6px;">⚡ Saisie rapide — tes saisies les plus fréquentes : clique pour pré-remplir le formulaire, puis valide avec Entrée.</p>
-        <div id="quick-entry" class="quick-chips"></div>
-      </div>
       <div class="expense-form">
         <input type="date" id="expense-date" placeholder="Date">
         <select id="expense-category"></select>
@@ -1215,7 +1211,7 @@
           <li><strong>Solde du mois</strong> : calculé à partir de tes comptes (somme de leurs soldes de départ, recettes, dépenses, versements d'épargne déduits). Le solde de départ de chaque compte se règle dans son bloc : automatique (report de la période précédente) ou saisi à la main pour démarrer ton suivi ; une valeur saisie pour une période pas encore commencée propose « ↺ Revenir au report automatique ».</li>
           <li><strong>Replier les blocs</strong> : touche le titre « ➕ Ajouter une dépense/recette », « 📋 Opérations de la période » ou « 🔁 Opérations récurrentes » pour le replier ou le déplier, indépendamment les uns des autres ; dans la page Patrimoine, chaque rubrique (comptes, rapprochement, épargne, crédit…) se replie de la même façon (l'appli s'en souvient sur cet appareil). Le bouton bleu « + » reste disponible même replié. <strong>🔄 Synchroniser</strong>, sous le choix de période, lance une synchronisation tout de suite.</li>
           <li><strong>Filtrer les opérations par date</strong> : dans « 📋 Opérations de la période », <em>Du … au …</em> limite la liste à un intervalle de dates, et <em>Mois civil</em> affiche les opérations d'un mois du 1er au dernier jour, même si elles sont dans deux périodes de paie. Les deux se combinent avec les autres filtres, une ligne résume le nombre d'opérations et leurs totaux, et ✕ Réinitialiser remet tout à zéro. Les totaux du haut de page ne changent pas, et tu peux modifier ou supprimer les lignes d'un mois passé comme d'habitude.</li>
-          <li><strong>⚡ Saisie rapide</strong> : tes saisies fréquentes en un clic. En tapant un libellé déjà utilisé, la catégorie et le compte se remplissent ; choisis-le dans la liste pour récupérer aussi le dernier montant. Les opérations automatiques (récurrentes, relevés importés, plan de paie) n'y figurent pas ; le ✕ d'un raccourci le retire (« Réafficher » pour le retrouver).</li>
+          <li><strong>Libellés déjà utilisés</strong> : en tapant un libellé déjà utilisé, la catégorie et le compte se remplissent ; choisis-le dans la liste pour récupérer aussi le dernier montant.</li>
           <li><strong>🔁 Récurrentes</strong> : déclare-les sous le tableau avec leur jour du mois. En mode <strong>🔁 automatique</strong>, chacune s'inscrit toute seule le jour prévu (à l'ouverture de l'appli, sur un seul appareil même si tu en as plusieurs) ; en mode <strong>≈ montant à vérifier</strong>, elle s'inscrit avec le montant prévu, marquée « à vérifier » jusqu'à ce que tu la corriges (✏️) ou qu'un import de relevé la confirme ; en mode <strong>✋ manuel</strong>, rien ne se fait seul (bouton « Insérer les récurrentes »). Une ligne automatique supprimée ne revient pas pour cette période. Le bouton 🔁 d'une ligne crée une récurrente à partir de cette ligne.</li>
           <li><strong>Retirer de l'épargne</strong> (Livret A, LLDS, ou tout compte de Patrimoine → Épargne) : type <em>Virement</em>, compte source = ton compte d'épargne (rubrique « Depuis un compte d'épargne » du menu Compte), destinataire = le compte courant. Dans le bloc d'un compte, choisis « ← 💰 … » dans le menu destinataire ; dans les récurrentes, le compte d'épargne comme source. Le compte courant est crédité, l'épargne estimée diminue, et ce n'est pas compté comme une recette.</li>
           <li><strong>Retrouver ses prélèvements</strong> : menu « Afficher » de la liste → « 🔁 Prélèvements » (tout ce qui revient chaque mois) ou « 🛒 Dépenses du quotidien » (le reste). Saisis un prélèvement comme une <em>Dépense</em> rattachée à son poste (Free, EDF…) et au compte débité, pas comme un virement : c'est ce qui le fait compter dans « dépensé », le Prévu vs réalisé et les graphiques.</li>
@@ -6482,8 +6478,8 @@ function updateCharts() {
 }
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
-const APP_VERSION_DATE = '2026-11-21';
-const APP_REVISION = 13; // several updates the same day: tells them apart at the bottom of the page
+const APP_VERSION_DATE = '2026-12-13';
+const APP_REVISION = 14; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
