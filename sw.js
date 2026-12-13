@@ -2,7 +2,7 @@
 // - the page itself: network first (you always get the latest deploy when online), cached copy when offline
 // - libraries (Chart.js, SheetJS, Firebase SDK): cached after the first online visit
 // - Firebase data requests are never cached here (Firestore handles its own offline mode)
-const VERSION = 'budget-2026-12-13-r18';
+const VERSION = 'budget-2026-12-13-r19';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'www.gstatic.com'];
 
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (req.mode === 'navigate' || (url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname))) {
-    event.respondWith(fetch(req).then(res => {
+    event.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); }
       return res;
     }).catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
