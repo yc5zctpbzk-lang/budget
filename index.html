@@ -1274,6 +1274,7 @@
         <summary>🏦 Comptes, virements et rapprochement</summary>
         <ul>
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
+          <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Virement entre comptes</strong> : type « Virement vers un compte » (le compte choisi envoie) ou « Virement depuis un compte » (le compte choisi reçoit, et tu indiques le compte d'origine) ; les deux écritures se créent toutes seules. Vers l'<strong>épargne</strong> (💰), il n'y a qu'une sortie du compte chèque, ajoutée aux versements de l'onglet Épargne. Un virement n'est ni une dépense ni une recette.</li>
           <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
           <li><strong>Rapprochement</strong> : en fin de période, saisis le solde réel de ta banque. L'appli affiche « ✓ rapproché » ou l'écart. « Caler le solde de départ de la période suivante » reprend ce solde réel.</li>
@@ -4703,6 +4704,10 @@ function renderInterest() {
           <option value="fixe">Taux fixe (au jour le jour)</option>
           <option value="aucun">Pas d'intérêts calculés</option>
         </select></div>
+      <div class="int-link" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0 10px; font-size:12px;">
+        <label class="int-f" style="flex:0 1 auto;">🔗 Banque liée (compte courant)<select id="int-bank-${esc(acc.id)}"></select></label>
+        <span id="int-qa-${esc(acc.id)}" style="display:inline-flex; gap:6px; flex-wrap:wrap;"></span>
+      </div>
       <div class="int-fields">
         <label class="int-f int-rate-f">Taux annuel (%)<input type="number" id="int-rate-${esc(acc.id)}" step="0.05" min="0" value="${Number(cfg.rate) || ''}"></label>
         <label class="int-f">Plafond (€, vide = aucun)<input type="number" id="int-ceil-${esc(acc.id)}" step="1" min="0" value="${Number(cfg.ceiling) || ''}"></label>
@@ -4717,6 +4722,7 @@ function renderInterest() {
       </div>
       <div class="int-credits" id="int-credits-${esc(acc.id)}"></div>`;
     box.appendChild(card);
+    renderBankLink(acc);
     const modeSel = card.querySelector('#int-mode-' + CSS.escape(acc.id));
     modeSel.value = cfg.mode;
     modeSel.addEventListener('change', () => updateInterestCfg(acc.id, { mode: modeSel.value }));
@@ -4725,6 +4731,37 @@ function renderInterest() {
     card.querySelector('#int-auto-' + CSS.escape(acc.id)).addEventListener('change', ev => { acc.interest = Object.assign(interestCfg(acc), { autoCredit: ev.target.checked }); saveSavingsAccounts(); });
   });
   renderInterestResults();
+}
+// Banque liée d'un compte d'épargne (ex. LDDS ↔ BNP) : virements en un clic
+function linkedBank(acc) {
+  return checkingAccounts.find(a => a.id === acc.bank) || null;
+}
+function renderBankLink(acc) {
+  const sel = document.getElementById('int-bank-' + acc.id), qa = document.getElementById('int-qa-' + acc.id);
+  if (!sel || !qa) return;
+  sel.innerHTML = '<option value="">Aucune</option>' + checkingAccounts.map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('');
+  sel.value = linkedBank(acc) ? acc.bank : '';
+  sel.onchange = () => { acc.bank = sel.value || ''; if (!acc.bank) delete acc.bank; saveSavingsAccounts(); renderBankLink(acc); };
+  qa.innerHTML = '';
+  const bank = linkedBank(acc);
+  if (!bank) return;
+  const mk = (txt, dir) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'export-btn sync-secondary'; b.textContent = txt; b.onclick = () => quickSavingsTransfer(acc.id, dir); qa.appendChild(b); };
+  mk(`➕ Verser depuis ${bank.label.replace(/\s*\(.*\)\s*$/, '')}`, 'in');
+  mk(`➖ Retirer vers ${bank.label.replace(/\s*\(.*\)\s*$/, '')}`, 'out');
+}
+function quickSavingsTransfer(accId, dir) {
+  const acc = savingsAccounts.find(a => a.id === accId), bank = acc && linkedBank(acc);
+  if (!acc || !bank) return;
+  const short = bank.label.replace(/\s*\(.*\)\s*$/, '');
+  openQuickSheet();
+  const set = (suffix, val) => { const el = formEl('expense', suffix); if (el) el.value = val; };
+  set('type', dir === 'in' ? 'transfer' : 'transfer-in');
+  try { toggleTransferFields('expense'); } catch (e) { /* ignore */ }
+  set('date', localToday());
+  set('account', bank.id);
+  set('to-account', 'sav:' + acc.id);
+  set('label', dir === 'in' ? `Virement ${short} → ${acc.label}` : `Virement ${acc.label} → ${short}`);
+  const amt = formEl('expense', 'amount'); if (amt) { amt.value = ''; try { amt.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
 }
 function renderInterestResults() {
   const today = localToday(), Y = Number(today.slice(0, 4));
@@ -6956,7 +6993,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 20; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 21; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
