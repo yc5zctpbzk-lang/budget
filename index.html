@@ -208,6 +208,11 @@
   .bp-row input { width: 100%; box-sizing: border-box; margin-top: 6px; }
   .bp-row .bp-gap { font-size: 12px; margin-top: 6px; min-height: 16px; }
   .bp-row .bp-adjust { margin-top: 6px; font-size: 12px; }
+  #bp-reminder { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 8px; right: 8px; z-index: 900; display: none; max-width: 460px; margin: 0 auto; background: var(--card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; font-size: 13px; box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
+  #bp-reminder.show { display: block; }
+  #bp-reminder .bp-r-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  #bp-gap-box { margin: 8px 0 0; }
+  #bp-gap-box .bp-gap-line { font-size: 12px; margin: 3px 0; }
   .bp-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
   .item-account-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--text-secondary); flex-wrap: wrap; }
   .item-account-row select { border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; font-size: 11px; background: var(--card); max-width: 190px; }
@@ -687,6 +692,7 @@
         <div class="metric"><p class="label">Solde fin de mois</p><p class="value" id="month-ending-balance">0 €</p></div>
       </div>
       <p style="margin:10px 0 0;"><button type="button" class="export-btn" onclick="openBalancePoint()">⚖️ Faire le point sur mes comptes</button></p>
+      <div id="bp-gap-box"></div>
       <p class="sync-help" id="month-sum-note" style="margin:10px 0 0;">Calculé à partir de tes comptes : solde de départ de chaque compte + ses opérations de la période. Les virements entre tes comptes s'annulent, les versements vers l'épargne sont déduits.</p>
       <p class="sync-help" id="month-manual-note" style="margin:6px 0 0;"></p>
     </div>
@@ -1240,7 +1246,7 @@
         <ul>
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>Virement entre comptes</strong> : type « Virement vers un compte » ; les deux écritures se créent toutes seules. Vers l'<strong>épargne</strong> (💰), il n'y a qu'une sortie du compte chèque, ajoutée aux versements de l'onglet Épargne. Un virement n'est ni une dépense ni une recette.</li>
-          <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment.</li>
+          <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
           <li><strong>Rapprochement</strong> : en fin de période, saisis le solde réel de ta banque. L'appli affiche « ✓ rapproché » ou l'écart. « Caler le solde de départ de la période suivante » reprend ce solde réel.</li>
           <li><strong>Prévision</strong> : le tableau de rapprochement (page Patrimoine) estime le solde de fin de période avec les opérations encore à venir et t'alerte si un compte passe en négatif.</li>
         </ul>
@@ -3029,6 +3035,7 @@ function applyTypeFilter(entries, f) {
 function renderExpenseList() {
   rebuildTransferIndex();
   renderMonthSummary();
+  try { renderBalanceGap(); } catch (e) { console.warn(e); }
   renderAccountBreakdown();
   renderAccountPanels();
   renderRecurringList();
@@ -5375,6 +5382,80 @@ function openBalancePoint(dateStr) {
 function closeBalancePoint() {
   const ov = document.getElementById('bp-overlay');
   if (ov) ov.classList.remove('show');
+  try { renderBalanceGap(); } catch (e) { /* ignore */ }
+}
+// Most recent saved point for each account: { accountId: { date, real } }
+function latestPointByAccount() {
+  const out = {};
+  Object.keys(balancePoints).sort().forEach(d => {
+    Object.keys(balancePoints[d] || {}).forEach(id => { out[id] = { date: d, real: balancePoints[d][id] }; });
+  });
+  return out;
+}
+function latestPointDate() {
+  const ds = Object.keys(balancePoints).filter(d => Object.keys(balancePoints[d] || {}).length).sort();
+  return ds.length ? ds[ds.length - 1] : null;
+}
+// Remaining gap (bank − app) since the last point: shrinks as forgotten operations are entered
+function renderBalanceGap() {
+  const box = document.getElementById('bp-gap-box');
+  if (!box) return;
+  const latest = latestPointByAccount();
+  const lines = [];
+  let allOk = true, anyShown = false, lastDate = '';
+  checkingAccounts.forEach(acc => {
+    const pt = latest[acc.id];
+    if (!pt) return;
+    anyShown = true;
+    if (pt.date > lastDate) lastDate = pt.date;
+    const gap = Math.round((pt.real - accountBalanceAt(acc.id, pt.date)) * 100) / 100;
+    if (Math.abs(gap) >= 0.005) {
+      allOk = false;
+      lines.push(`<div class="bp-gap-line" style="color:#b9770e;">⚠ <strong>${esc(acc.label)}</strong> : écart restant ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))} depuis le point du ${esc(fmtDateFr(pt.date))} <span style="color:var(--text-secondary);">(${gap > 0 ? 'une recette ou entrée à saisir' : 'une dépense ou sortie à saisir'})</span></div>`);
+    }
+  });
+  if (!anyShown) { box.innerHTML = ''; return; }
+  if (allOk) {
+    box.innerHTML = `<div class="bp-gap-line" style="color:var(--accent-good);">✓ Comptes rapprochés au dernier point (${esc(fmtDateFr(lastDate))}).</div>`;
+  } else {
+    box.innerHTML = lines.join('') + `<button type="button" class="quick-restore" onclick="openBalancePoint()">Refaire le point</button>`;
+  }
+}
+const BP_SNOOZE_KEY = 'budget-balance-reminder-snooze';
+const BP_REMINDER_DAYS = 7;
+function showBalanceReminder() {
+  let el = document.getElementById('bp-reminder');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'bp-reminder';
+    el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.classList.remove('show');
+  const hasData = Object.keys(history).some(m => (history[m] || []).length);
+  if (!hasData || !checkingAccounts.length) return;
+  const today = localToday();
+  const last = latestPointDate();
+  let age = null;
+  if (last) {
+    const a = new Date(last + 'T12:00:00'), b = new Date(today + 'T12:00:00');
+    age = Math.round((b - a) / 86400000);
+    if (age < BP_REMINDER_DAYS) return;
+  }
+  let snoozed = null;
+  try { snoozed = localStorage.getItem(BP_SNOOZE_KEY); } catch (e) { /* ignore */ }
+  if (snoozed === today) return;
+  el.innerHTML = `<div>⚖️ ${last ? `Dernier point sur tes comptes il y a <strong>${age} jour${age > 1 ? 's' : ''}</strong>.` : 'Tu n\'as pas encore fait de point sur tes comptes.'} Compare les soldes avec ton appli bancaire ?</div>
+    <div class="bp-r-actions">
+      <button type="button" class="export-btn" id="bp-r-later">Plus tard</button>
+      <button type="button" class="export-btn" id="bp-r-go" style="background:var(--accent); color:#fff;">Faire le point</button>
+    </div>`;
+  el.querySelector('#bp-r-later').onclick = () => {
+    try { localStorage.setItem(BP_SNOOZE_KEY, localToday()); } catch (e) { /* ignore */ }
+    el.classList.remove('show');
+  };
+  el.querySelector('#bp-r-go').onclick = () => { el.classList.remove('show'); openBalancePoint(); };
+  el.classList.add('show');
 }
 function saveBalancePointFromForm() {
   const pt = {};
@@ -5386,6 +5467,7 @@ function saveBalancePointFromForm() {
   balancePoints[bpDate] = Object.assign({}, balancePoints[bpDate] || {}, pt);
   saveBalancePoints();
   closeBalancePoint();
+  try { renderBalanceGap(); showBalanceReminder(); } catch (e) { console.warn(e); }
   let gaps = 0;
   Object.keys(pt).forEach(id => { if (Math.abs(pt[id] - accountBalanceAt(id, bpDate)) >= 0.005) gaps++; });
   showToast(gaps ? `Point enregistré. ${gaps} compte${gaps > 1 ? 's' : ''} avec un écart à ajuster.` : 'Point enregistré : tous les comptes sont rapprochés.');
@@ -6614,7 +6696,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 15; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 16; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -8162,6 +8244,7 @@ document.addEventListener('DOMContentLoaded', () => {
   createRestorePoint('Sauvegarde automatique du jour', { minAgeHours: 20 });
   syncBoot();
   setTimeout(maybeAutoPost, 600);
+  setTimeout(() => { try { showBalanceReminder(); } catch (e) { console.warn(e); } }, 900);
 
 
   document.getElementById('cycle-start-day-input').addEventListener('input', () => {
