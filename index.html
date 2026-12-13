@@ -1277,6 +1277,7 @@
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Virement entre comptes</strong> : type « Virement vers un compte » (le compte choisi envoie) ou « Virement depuis un compte » (le compte choisi reçoit, et tu indiques le compte d'origine) ; les deux écritures se créent toutes seules. Vers l'<strong>épargne</strong> (💰), il n'y a qu'une sortie du compte chèque, ajoutée aux versements de l'onglet Épargne. Un virement n'est ni une dépense ni une recette.</li>
           <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
+          <li><strong>Solder l'écart (repartir de zéro)</strong> : si tu n'arrives pas à expliquer un écart du point sur les comptes, « Solder l'écart » crée une ligne « Ajustement de solde » qui ramène le calcul au solde de ta banque. Elle est <em>hors budget</em> (ni dépense ni recette : totaux, catégories et graphiques ne bougent pas), visible dans la liste, modifiable et annulable. Au-delà de 50 €, l'appli demande confirmation. Un cumul des écarts soldés par compte s'affiche sous le point.</li>
           <li><strong>Rapprochement</strong> : en fin de période, saisis le solde réel de ta banque. L'appli affiche « ✓ rapproché » ou l'écart. « Caler le solde de départ de la période suivante » reprend ce solde réel.</li>
           <li><strong>Prévision</strong> : le tableau de rapprochement (page Patrimoine) estime le solde de fin de période avec les opérations encore à venir et t'alerte si un compte passe en négatif.</li>
         </ul>
@@ -1739,8 +1740,10 @@ function getPreviousMonthKey(month) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+// « Ajustement de solde » : corrige le solde d'un compte sans compter comme dépense ni recette du budget
+function isAdj(e) { return !!e && (e.isAdjustment === true || e.category === 'ajustement'); }
 function computeMonthNet(month) {
-  const entries = (history[month] || []).filter(e => !e.isTransfer);
+  const entries = (history[month] || []).filter(e => !e.isTransfer && !isAdj(e));
   const income = entries.filter(e => e.type === 'income').reduce((s, e) => s + e.amount, 0);
   const expenses = entries.filter(e => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
   return { income, expenses, net: income - expenses };
@@ -2265,8 +2268,9 @@ function renderAccountBreakdown() {
   rows.forEach(r => {
     const mine = entries.filter(e => (r.id ? e.account === r.id : !e.account));
     const sum = (arr) => arr.reduce((t, e) => t + e.amount, 0);
-    const income = sum(mine.filter(e => e.type === 'income' && !e.isTransfer));
-    const expenses = sum(mine.filter(e => e.type === 'expense' && !e.isTransfer));
+    const income = sum(mine.filter(e => e.type === 'income' && !e.isTransfer && !isAdj(e)));
+    const expenses = sum(mine.filter(e => e.type === 'expense' && !e.isTransfer && !isAdj(e)));
+    const adjNet = sum(mine.filter(e => isAdj(e) && e.type === 'income')) - sum(mine.filter(e => isAdj(e) && e.type === 'expense'));
     const tIn = sum(mine.filter(e => e.isTransfer && e.type === 'income'));
     const tOut = sum(mine.filter(e => e.isTransfer && e.type === 'expense'));
 
@@ -2279,11 +2283,12 @@ function renderAccountBreakdown() {
     if (tIn || tOut) {
       html += ` &nbsp;·&nbsp; <span style="color:var(--text-secondary);">virements ${tIn ? '+' + fmt(tIn) : ''}${tIn && tOut ? ' / ' : ''}${tOut ? '-' + fmt(tOut) : ''}</span>`;
     }
+    if (Math.abs(adjNet) >= 0.005) html += ` &nbsp;·&nbsp; <span style="color:var(--text-secondary);">ajustement ${adjNet > 0 ? '+' : '-'}${fmt(Math.abs(adjNet))}</span>`;
     if (r.id && known.has(r.id)) {
       const end = getAccountOpening(r.id, currentMonth) + computeAccountNet(r.id, currentMonth).net;
       html += ` &nbsp;=&nbsp; solde fin de période <strong>${fmt(end)}</strong>`;
     } else {
-      html += ` &nbsp;=&nbsp; <strong>${fmt(income - expenses + tIn - tOut)}</strong>`;
+      html += ` &nbsp;=&nbsp; <strong>${fmt(income - expenses + tIn - tOut + adjNet)}</strong>`;
     }
     right.innerHTML = html;
     row.appendChild(left);
@@ -2799,6 +2804,7 @@ function renderExpenseAccountOptions() {
 }
 
 function getCategoryLabel(value) {
+  if (value === 'ajustement') return 'Ajustement de solde';
   const item = items.find(it => it.id === value);
   if (item) return item.label;
   if (bucketMeta[value]) return bucketMeta[value].label;
@@ -3071,7 +3077,7 @@ function buildHistoryRow(entry, ctx) {
 
 function applyTypeFilter(entries, f) {
   if (f === 'recurring') return entries.filter(e => !!e.recurringId);
-  if (f === 'variable') return entries.filter(e => !e.recurringId && e.type === 'expense' && !e.isTransfer);
+  if (f === 'variable') return entries.filter(e => !e.recurringId && e.type === 'expense' && !e.isTransfer && !isAdj(e));
   if (f && f !== 'all') return entries.filter(e => e.type === f);
   return entries;
 }
@@ -3125,7 +3131,7 @@ function renderExpenseList() {
   if (sum) {
     if (dateFiltered) {
       let inc = 0, exp = 0;
-      items.forEach(x => { if (x.e.isTransfer) return; if (x.e.type === 'income') inc += x.e.amount; else exp += x.e.amount; });
+      items.forEach(x => { if (x.e.isTransfer || isAdj(x.e)) return; if (x.e.type === 'income') inc += x.e.amount; else exp += x.e.amount; });
       sum.style.display = '';
       sum.textContent = `${items.length} opération${items.length > 1 ? 's' : ''} · recettes ${fmt2(inc)} · dépenses ${fmt2(exp)} · solde ${fmt2(inc - exp)} (virements non comptés ; les totaux du haut de page ne changent pas).`;
     } else { sum.style.display = 'none'; sum.textContent = ''; }
@@ -3389,6 +3395,7 @@ function addExpense(prefix) {
   const accountLabel = f.account ? accountLabelById(f.account) : null;
   const keepRec = editingEntry && editingEntry.recurringId;
   const wasEditing = !!editingEntry;
+  const editingAdj = !!(editingEntry && isAdj(editingEntry));
   removeEditedEntry();
   const period = getPeriodKey(f.date, cycleStartDay);
   if (!history[period]) history[period] = [];
@@ -3398,6 +3405,7 @@ function addExpense(prefix) {
     account: f.account, accountLabel
   };
   if (keepRec) newEntry.recurringId = keepRec;
+  if (editingAdj) Object.assign(newEntry, { category: 'ajustement', categoryLabel: 'Ajustement de solde', bucket: 'ajustement', isAdjustment: true });
   history[period].push(newEntry);
   finishEntrySave(prefix, period);
   if (!wasEditing && !keepRec && f.type === 'income' && f.category === 'salaire' && !balancePoints[f.date]) {
@@ -4433,7 +4441,7 @@ function renderPlanVsActual() {
   const box = document.getElementById('pr-detail');
   const sumBox = document.getElementById('pr-summary');
   if (!box || !sumBox) return;
-  const entries = (history[currentMonth] || []).filter(e => !e.isTransfer);
+  const entries = (history[currentMonth] || []).filter(e => !e.isTransfer && !isAdj(e));
   const savTr = (history[currentMonth] || []).filter(e => e.isTransfer && e.savingsAccount);
   const usedSav = new Set();
   const total = (list, type) => list.filter(e => e.type === type).reduce((s, e) => s + e.amount, 0);
@@ -5384,7 +5392,7 @@ function renderMonthHero() {
   const restEl = document.getElementById('hero-rest');
   if (!restEl) return;
   const all = history[currentMonth] || [];
-  const entries = all.filter(e => !e.isTransfer);
+  const entries = all.filter(e => !e.isTransfer && !isAdj(e));
   const savOut = all.reduce((s, e) => s + savingsFlow(e), 0);
   const sum = (type) => entries.filter(e => e.type === type).reduce((s, e) => s + e.amount, 0);
   const income = sum('income'), out = sum('expense') + savOut;
@@ -5540,7 +5548,7 @@ function renderSearchOptions() {
 function searchResultRows(list, summaryText) {
   const box = document.getElementById('srch-results'), sum = document.getElementById('srch-summary');
   let inc = 0, exp = 0;
-  list.forEach(x => { if (x.e.isTransfer) return; if (x.e.type === 'income') inc += x.e.amount; else exp += x.e.amount; });
+  list.forEach(x => { if (x.e.isTransfer || isAdj(x.e)) return; if (x.e.type === 'income') inc += x.e.amount; else exp += x.e.amount; });
   sum.textContent = summaryText(list.length, inc, exp);
   box.innerHTML = '';
   list.slice(0, 200).forEach(x => {
@@ -5676,6 +5684,11 @@ function openBalancePoint(dateStr) {
         b.textContent = `Pré-remplir l'ajustement de ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))}`;
         b.onclick = () => bpAdjust(acc.id, gap);
         gapEl.appendChild(document.createElement('br')); gapEl.appendChild(b);
+        const s2 = document.createElement('button');
+        s2.type = 'button'; s2.className = 'quick-restore bp-adjust';
+        s2.textContent = 'Solder l\'écart (repartir de zéro)';
+        s2.onclick = () => bpSettle(acc.id, gap);
+        gapEl.appendChild(s2);
       }
     };
     input.addEventListener('input', update);
@@ -5689,6 +5702,32 @@ function closeBalancePoint() {
   const ov = document.getElementById('bp-overlay');
   if (ov) ov.classList.remove('show');
   try { renderBalanceGap(); } catch (e) { /* ignore */ }
+}
+// Solder l'écart : crée un « Ajustement de solde » (hors budget) qui ramène le calcul au solde réel
+const BP_SETTLE_CONFIRM = 50;
+function settleGap(accountId, gap, dateStr, after) {
+  gap = Math.round(gap * 100) / 100;
+  if (Math.abs(gap) < 0.005) return;
+  const label = accountLabelById(accountId);
+  if (Math.abs(gap) > BP_SETTLE_CONFIRM &&
+      !confirm(`Écart de ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))} sur ${label}.\n\nC'est important : un doublon, un virement mal saisi ou un mauvais compte sont possibles. Solder quand même cet écart ?`)) return;
+  const period = getPeriodKey(dateStr, cycleStartDay);
+  if (!history[period]) history[period] = [];
+  const entry = {
+    date: dateStr, category: 'ajustement', categoryLabel: 'Ajustement de solde', bucket: 'ajustement',
+    label: 'Ajustement de solde', amount: Math.abs(gap), type: gap > 0 ? 'income' : 'expense',
+    account: accountId, accountLabel: label, isAdjustment: true
+  };
+  history[period].push(entry);
+  saveHistory();
+  renderExpenseList();
+  try { updateCharts(); } catch (e) { /* ignore */ }
+  showToast(`Écart de ${fmt2(Math.abs(gap))} soldé sur ${label} (hors budget).`, 'Annuler', () => {
+    history[period] = (history[period] || []).filter(x => x !== entry);
+    saveHistory(); renderExpenseList(); try { updateCharts(); } catch (e) { /* ignore */ }
+    hideToast();
+  });
+  if (after) after();
 }
 // Most recent saved point for each account: { accountId: { date, real } }
 function latestPointByAccount() {
@@ -5717,14 +5756,22 @@ function renderBalanceGap() {
     const gap = Math.round((pt.real - accountBalanceAt(acc.id, pt.date)) * 100) / 100;
     if (Math.abs(gap) >= 0.005) {
       allOk = false;
-      lines.push(`<div class="bp-gap-line" style="color:#b9770e;">⚠ <strong>${esc(acc.label)}</strong> : écart restant ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))} depuis le point du ${esc(fmtDateFr(pt.date))} <span style="color:var(--text-secondary);">(${gap > 0 ? 'une recette ou entrée à saisir' : 'une dépense ou sortie à saisir'})</span></div>`);
+      lines.push(`<div class="bp-gap-line" style="color:#b9770e;">⚠ <strong>${esc(acc.label)}</strong> : écart restant ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))} depuis le point du ${esc(fmtDateFr(pt.date))} <span style="color:var(--text-secondary);">(${gap > 0 ? 'une recette ou entrée à saisir' : 'une dépense ou sortie à saisir'})</span> <button type="button" class="quick-restore" onclick="settleGap('${esc(acc.id)}', ${gap}, '${esc(pt.date)}')">Solder l'écart (repartir de zéro)</button></div>`);
     }
   });
-  if (!anyShown) { box.innerHTML = ''; return; }
+  // écarts déjà soldés (ajustements hors budget), par compte
+  const adj = {};
+  Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
+    if (!isAdj(e) || !e.account) return;
+    const a = adj[e.account] = adj[e.account] || { n: 0, sum: 0 };
+    a.n++; a.sum += e.type === 'income' ? e.amount : -e.amount;
+  }));
+  const adjLines = Object.keys(adj).map(id => `<div class="bp-gap-line" style="color:var(--text-secondary);">↺ Écarts soldés sur ${esc(accountLabelById(id))} : ${adj[id].sum >= 0 ? '+' : '−'}${fmt2(Math.abs(adj[id].sum))} en ${adj[id].n} ajustement${adj[id].n > 1 ? 's' : ''}</div>`).join('');
+  if (!anyShown) { box.innerHTML = adjLines; return; }
   if (allOk) {
-    box.innerHTML = `<div class="bp-gap-line" style="color:var(--accent-good);">✓ Comptes rapprochés au dernier point (${esc(fmtDateFr(lastDate))}).</div>`;
+    box.innerHTML = `<div class="bp-gap-line" style="color:var(--accent-good);">✓ Comptes rapprochés au dernier point (${esc(fmtDateFr(lastDate))}).</div>` + adjLines;
   } else {
-    box.innerHTML = lines.join('') + `<button type="button" class="quick-restore" onclick="openBalancePoint()">Refaire le point</button>`;
+    box.innerHTML = lines.join('') + `<button type="button" class="quick-restore" onclick="openBalancePoint()">Refaire le point</button>` + adjLines;
   }
 }
 const BP_SNOOZE_KEY = 'budget-balance-reminder-snooze';
@@ -5777,6 +5824,16 @@ function saveBalancePointFromForm() {
   let gaps = 0;
   Object.keys(pt).forEach(id => { if (Math.abs(pt[id] - accountBalanceAt(id, bpDate)) >= 0.005) gaps++; });
   showToast(gaps ? `Point enregistré. ${gaps} compte${gaps > 1 ? 's' : ''} avec un écart à ajuster.` : 'Point enregistré : tous les comptes sont rapprochés.');
+}
+function bpSettle(accountId, gap) {
+  const pt = {};
+  document.querySelectorAll('#bp-rows .bp-row').forEach(row => {
+    const v = bpParse(row.querySelector('input').value);
+    if (v !== null) pt[row.dataset.acc] = v;
+  });
+  if (Object.keys(pt).length) { balancePoints[bpDate] = Object.assign({}, balancePoints[bpDate] || {}, pt); saveBalancePoints(); }
+  const d = bpDate, before = history;
+  settleGap(accountId, gap, d, () => { openBalancePoint(d); });
 }
 function bpAdjust(accountId, gap) {
   const pt = {};
@@ -6958,11 +7015,11 @@ function updateCharts() {
 
   const totalPerMonth = months.map(month => {
     const entries = history[month] || [];
-    return entries.filter(e => e.type === 'expense' && !e.isTransfer).reduce((sum, e) => sum + e.amount, 0);
+    return entries.filter(e => e.type === 'expense' && !e.isTransfer && !isAdj(e)).reduce((sum, e) => sum + e.amount, 0);
   });
   const incomePerMonth = months.map(month => {
     const entries = history[month] || [];
-    return entries.filter(e => e.type === 'income' && !e.isTransfer).reduce((sum, e) => sum + e.amount, 0);
+    return entries.filter(e => e.type === 'income' && !e.isTransfer && !isAdj(e)).reduce((sum, e) => sum + e.amount, 0);
   });
 
   const barCtx = document.getElementById('barChart');
@@ -6999,7 +7056,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 23; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 24; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
