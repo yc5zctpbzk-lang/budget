@@ -2169,6 +2169,7 @@ function renderAccountsDashboard() {
   let totalNow = 0;
   let totalPrev = 0;
   let hasPrev = !!previous;
+  let estNow = 0;
 
   const deltaSpan = (delta) => {
     if (delta === null) return '';
@@ -2190,6 +2191,13 @@ function renderAccountsDashboard() {
     left.textContent = acc.label;
     const right = document.createElement('span');
     right.innerHTML = `<strong>${fmt(now)}</strong>${deltaSpan(delta)}`;
+    if (latest) {
+      const est = balanceAt(acc.id, localToday());
+      if (Math.abs(est - now) >= 0.005) {
+        estNow += est - now;
+        right.innerHTML += `<br><span style="font-size:11px; color:var(--text-secondary);">≈ ${fmt2(est)} estimé aujourd'hui (versements, retraits et intérêts depuis le relevé)</span>`;
+      }
+    }
     row.appendChild(left);
     row.appendChild(right);
     container.appendChild(row);
@@ -2205,7 +2213,8 @@ function renderAccountsDashboard() {
   totalLeft.textContent = 'Total';
   const totalRight = document.createElement('span');
   const totalDelta = hasPrev ? (totalNow - totalPrev) : null;
-  totalRight.innerHTML = `<strong>${fmt(totalNow)}</strong>${deltaSpan(totalDelta)}`;
+  totalRight.innerHTML = `<strong>${fmt(totalNow)}</strong>${deltaSpan(totalDelta)}` +
+    (Math.abs(estNow) >= 0.005 ? `<br><span style="font-size:11px; font-weight:400; color:var(--text-secondary);">≈ ${fmt2(totalNow + estNow)} estimé aujourd'hui</span>` : '');
   totalRow.appendChild(totalLeft);
   totalRow.appendChild(totalRight);
   container.appendChild(totalRow);
@@ -6993,7 +7002,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 21; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 22; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
