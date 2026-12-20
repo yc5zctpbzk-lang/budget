@@ -1115,6 +1115,11 @@
   </div>
   </details>
 
+  <details class="blk" id="blk-immo">
+    <summary>🏗️ Projet immobilier</summary>
+    <div id="immo" class="blk-body"><div class="section" id="immo-root"></div></div>
+  </details>
+
   <details class="blk" id="blk-fiscal">
     <summary>🧾 Fiscalité et bien (Denormandie)</summary>
     <div id="fiscal" class="blk-body"><div class="section" id="tax-root"></div></div>
@@ -1293,6 +1298,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
+          <li><strong>Projet immobilier</strong> : Patrimoine → « Projet immobilier » (un seul bien) : financement et apport, travaux (payés, devis restants, bouton « payé »), loyer et charges, cash-flow, effort d'épargne, rendements, valeur moins capital restant dû, et échéances (fin du différé, première location, fin de l'engagement).</li>
           <li><strong>Projection</strong> : l'onglet « Projection » simule ton avenir (trésorerie, épargne, patrimoine net) à 12, 24, 36 ou 60 mois, avec des scénarios comparables : bien loué ou non, augmentation de salaire, fin d'un crédit, dépense ponctuelle. Elle lit ton budget mais ne modifie jamais tes pages principales. Elle contient aussi l'épargne de précaution (mois de dépenses couverts), tes objectifs d'épargne (échéance, versement mensuel nécessaire) et le rendement réel de chaque compte (taux − inflation).</li>
           <li><strong>Saisie unique</strong> : une seule fenêtre de saisie pour toutes les opérations. Dans chaque bloc de compte, « Ajouter une opération » (et le ✏️ d'une ligne) ouvre cette fenêtre avec le compte déjà choisi. « Ajouter et continuer » enregistre sans fermer.</li>
           <li><strong>Virement entre comptes</strong> : type « Virement entre comptes » avec « De » (compte qui envoie) et « Vers » (compte qui reçoit) ; le bouton ⇄ les inverse. L'épargne peut être l'un ou l'autre</li>
@@ -2898,7 +2904,7 @@ function update() {
 
 const PAGE_OF = { mois: 'mois', budget: 'budget', patrimoine: 'patrimoine', projection: 'projection', reglages: 'reglages', aide: 'aide',
   historique: 'mois', prevu: 'mois', simulation: 'budget', graphiques: 'budget',
-  epargne: 'patrimoine', credit: 'patrimoine', fiscal: 'patrimoine', recapitulatif: 'patrimoine', tutoriel: 'aide' };
+  epargne: 'patrimoine', credit: 'patrimoine', immo: 'patrimoine', fiscal: 'patrimoine', recapitulatif: 'patrimoine', tutoriel: 'aide' };
 
 const PAGE_TITLES = { mois: 'Mon mois', budget: 'Mon budget', patrimoine: 'Mon patrimoine', projection: 'Ma projection', reglages: 'Réglages', aide: 'Aide' };
 function applyActivePage(page) {
@@ -2918,6 +2924,7 @@ const BLOCK_RENDER = {
   'blk-annuel': () => renderAnnual(),
   'blk-credit': () => renderMortgage(),
   'blk-fiscal': () => renderTax(),
+  'blk-immo': () => renderImmo(),
   'blk-epargne': () => { renderSavingsContributions(); renderSavingsForm(); renderSavingsList(); renderSavingsTotal(); renderSavingsChart(); renderInterest(); },
   'blk-recapitulatif': () => { renderCheckingAccountsManager(); renderAccountsDashboard(); renderAccountBreakdown(); renderReconTable(); }
 };
@@ -2925,7 +2932,7 @@ const BLOCK_RENDER = {
 function renderPage(page) {
   if (page === 'mois') { renderMonthLabel(); renderExpenseList(); renderPayPlan(); renderPlanVsActual(); }
   if (page === 'budget') { updateCharts(); renderAnnual(); }
-  if (page === 'patrimoine') { ['blk-epargne', 'blk-credit', 'blk-fiscal', 'blk-recapitulatif'].forEach(k => BLOCK_RENDER[k]()); renderNetWorth(); }
+  if (page === 'patrimoine') { ['blk-epargne', 'blk-credit', 'blk-immo', 'blk-fiscal', 'blk-recapitulatif'].forEach(k => BLOCK_RENDER[k]()); renderNetWorth(); }
   if (page === 'projection') renderProjection();
   if (page === 'reglages') { if (typeof renderSyncUI === 'function') renderSyncUI(); renderRestorePoints(); }
 }
@@ -5624,14 +5631,18 @@ function addCatalogSelection(kind) {
   showToast(n + ' poste' + (n > 1 ? 's ajoutés' : ' ajouté') + ' au Budget.');
 }
 
-function defaultTax() { return { deno: { purchaseDate: '', price: '', fees: '', surface: '', years: 9, rentStart: '', works: [] } }; }
+function defaultImmo() { return { quotes: [], rent: '', vacancy: 5, taxeAnnual: '', pnoAnnual: '', coproAnnual: '', gestionPct: 0, deadlines: [] }; }
+function defaultTax() { return { deno: { purchaseDate: '', price: '', fees: '', surface: '', years: 9, rentStart: '', works: [] }, immo: defaultImmo() }; }
 function normalizeTax(t) {
   const d = defaultTax();
   if (!t || typeof t !== 'object') return d;
   const o = Object.assign({}, d.deno, t.deno || {});
   o.works = Array.isArray(o.works) ? o.works.filter(w => w && typeof w === 'object') : [];
   o.years = [6, 9, 12].includes(Number(o.years)) ? Number(o.years) : 9;
-  return { deno: o };
+  const im = Object.assign(defaultImmo(), t.immo && typeof t.immo === 'object' ? t.immo : {});
+  im.quotes = Array.isArray(im.quotes) ? im.quotes.filter(q => q && typeof q === 'object') : [];
+  im.deadlines = Array.isArray(im.deadlines) ? im.deadlines.filter(q => q && q.date) : [];
+  return { deno: o, immo: im };
 }
 let taxData = defaultTax();
 let taxYear = null;
@@ -5999,6 +6010,98 @@ function renderProjection() {
   });
 }
 
+
+// ---------- Projet immobilier (un seul bien) ----------
+function setImmo(k, v) { taxData.immo[k] = v; saveTax(); renderImmo(); renderTax(); }
+function addImmoQuote() {
+  const g = (i) => document.getElementById(i);
+  const amount = parseFloat(g('iq-amount').value), label = g('iq-label').value.trim();
+  if (!label || isNaN(amount) || amount <= 0) { alert('Indique l\'objet et le montant du devis.'); return; }
+  taxData.immo.quotes.push({ id: projId(), label, vendor: g('iq-vendor').value.trim(), amount, rge: g('iq-rge').checked });
+  saveTax(); renderImmo();
+}
+function delImmoQuote(id) { taxData.immo.quotes = taxData.immo.quotes.filter(q => q.id !== id); saveTax(); renderImmo(); }
+function payImmoQuote(id) {
+  const q = taxData.immo.quotes.find(x => x.id === id); if (!q) return;
+  taxData.deno.works.push({ date: localToday(), label: q.label, vendor: q.vendor || '', amount: q.amount, rge: q.rge !== false });
+  taxData.deno.works.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  taxData.immo.quotes = taxData.immo.quotes.filter(x => x.id !== id);
+  saveTax(); renderImmo(); renderTax(); showToast('Devis marqué payé : ajouté aux travaux payés.');
+}
+function addImmoDeadline() {
+  const l = document.getElementById('id-label').value.trim(), d = document.getElementById('id-date').value;
+  if (!l || !d) { alert('Indique un libellé et une date.'); return; }
+  taxData.immo.deadlines.push({ id: projId(), label: l, date: d }); saveTax(); renderImmo();
+}
+function delImmoDeadline(id) { taxData.immo.deadlines = taxData.immo.deadlines.filter(x => x.id !== id); saveTax(); renderImmo(); }
+function immoCalc() {
+  const im = taxData.immo, d = taxData.deno, c = denoCalc();
+  let am = null; try { am = buildAmortization(mortgage); } catch (e) { am = null; }
+  const hasLoan = !!(am && am.rows && am.rows.length);
+  const today = localToday();
+  const rent = Number(im.rent) || 0, vac = Math.min(100, Math.max(0, Number(im.vacancy) || 0));
+  const rentYear = rent * 12 * (1 - vac / 100);
+  const ch = (Number(im.taxeAnnual) || 0) + (Number(im.pnoAnnual) || 0) + (Number(im.coproAnnual) || 0) + rentYear * (Number(im.gestionPct) || 0) / 100;
+  // mensualité du crédit après le différé
+  const loanMonthly = hasLoan ? (Number(am.payment) || 0) + (Number(am.insurance) || 0) : 0;
+  const cfYear = rentYear - ch - loanMonthly * 12;
+  const quotesTotal = im.quotes.reduce((t, q) => t + (Number(q.amount) || 0), 0);
+  const totalWorks = c.works + quotesTotal;
+  const totalCost = c.price + c.fees + totalWorks;
+  const capital = Number(mortgage.capital) || 0;
+  const crd = hasLoan ? mortgageCrdAt(today) : 0;
+  const value = Number(mortgage.propertyValue) || 0;
+  const taxPerYear = c.perYear;
+  return { am, hasLoan, rent, rentYear, ch, loanMonthly, cfYear, quotesTotal, totalWorks, totalCost, capital, crd, value, apport: Math.max(0, totalCost - capital),
+    grossYield: totalCost > 0 ? rentYear / totalCost : 0, netYield: totalCost > 0 ? (rentYear - ch) / totalCost : 0, taxPerYear, cfAfterTax: cfYear + taxPerYear };
+}
+function renderImmo() {
+  const root = document.getElementById('immo-root');
+  if (!root) return;
+  const im = taxData.immo, d = taxData.deno, c = denoCalc(), x = immoCalc(), today = localToday();
+  const inp = (k, label, extra) => `<label style="font-size:12px; display:block;">${label}<input type="number" step="0.01" min="0" ${extra || ''} value="${esc(im[k] === undefined ? '' : im[k])}" onchange="setImmo('${k}', this.value)" style="width:100%; box-sizing:border-box;"></label>`;
+  const row = (a, b, strong) => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:3px 0; border-bottom:1px solid var(--border);"><span>${a}</span><${strong ? 'strong' : 'span'}>${b}</${strong ? 'strong' : 'span'}></div>`;
+  const neg = (v) => v < 0 ? 'color:var(--accent-bad);' : '';
+  let h = `<h2>🏗️ Projet immobilier</h2>
+  <p style="font-size:12px; color:var(--text-secondary); margin:0 0 10px;">Un seul bien. Le prix, les frais et la liste des travaux payés viennent du bloc « Fiscalité et bien (Denormandie) » ; le financement vient de « Mon crédit immobilier ». Les données restent dans ton appli.</p>
+  <h3 style="margin:8px 0 4px; font-size:15px;">💶 Financement</h3>
+  ${row('Coût total de l\'opération (achat + frais + travaux)', fmt(x.totalCost), true)}
+  ${row('Financé par le prêt', fmt(x.capital))}
+  ${row('Apport (reste à ta charge)', fmt(x.apport), true)}
+  ${x.hasLoan ? row('Mensualité (assurance comprise, après différé)', fmt2(x.loanMonthly)) + row('Capital restant dû aujourd\'hui', fmt(x.crd)) : '<p style="font-size:12px;">Renseigne ton prêt dans « Mon crédit immobilier » pour compléter cette partie.</p>'}
+  <label style="font-size:12px; display:block; margin-top:6px;">Valeur estimée du bien (€)<input type="number" step="1000" min="0" value="${x.value || ''}" onchange="setPropertyValue(this.value); setTimeout(renderImmo, 450)" style="width:100%; box-sizing:border-box;"></label>
+  <h3 style="margin:16px 0 4px; font-size:15px;">🧰 Travaux</h3>
+  ${row('Déjà payés', fmt(c.works))}${row('Devis à payer (reste)', fmt(x.quotesTotal))}${row('Total travaux', fmt(x.totalWorks), true)}
+  ${im.quotes.map(q => `<div style="display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:12px; padding:4px 0;"><span>${esc(q.label)}${q.vendor ? ' (' + esc(q.vendor) + ')' : ''}${q.rge === false ? ' · <span style="color:#b9770e;">non RGE</span>' : ''}</span><span>${fmt(q.amount)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="payImmoQuote('${q.id}')" title="Marquer payé">✔ payé</button> <button type="button" class="export-btn" style="padding:2px 8px;" onclick="delImmoQuote('${q.id}')">✕</button></span></div>`).join('')}
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;"><input type="text" id="iq-label" placeholder="Devis : objet"><input type="number" id="iq-amount" step="0.01" placeholder="Montant (€)"><input type="text" id="iq-vendor" placeholder="Entreprise"><label style="font-size:12px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="iq-rge" checked style="width:auto;"> RGE</label></div>
+  <button type="button" class="export-btn" onclick="addImmoQuote()" style="margin-top:6px;">➕ Ajouter un devis</button>
+  <h3 style="margin:16px 0 4px; font-size:15px;">🔑 Location et charges du propriétaire</h3>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">${inp('rent', 'Loyer mensuel (€)')}${inp('vacancy', 'Vacance locative (%)', 'max="100"')}${inp('taxeAnnual', 'Taxe foncière (€/an)')}${inp('pnoAnnual', 'Assurance PNO (€/an)')}${inp('coproAnnual', 'Copropriété non récupérable (€/an)')}${inp('gestionPct', 'Gestion (% du loyer)')}</div>
+  <h3 style="margin:16px 0 4px; font-size:15px;">📊 Indicateurs</h3>
+  ${row('Loyers annuels (après vacance)', fmt(x.rentYear))}${row('Charges annuelles (hors prêt)', '− ' + fmt(x.ch))}${row('Prêt annuel (mensualités + assurance)', '− ' + fmt(x.loanMonthly * 12))}
+  ${row('Cash-flow mensuel', `<span style="${neg(x.cfYear)}">${fmt2(x.cfYear / 12)}</span>`, true)}
+  ${x.cfYear < 0 ? row('Effort d\'épargne mensuel', fmt2(-x.cfYear / 12), true) : ''}
+  ${x.taxPerYear > 0 ? row('Cash-flow mensuel après réduction Denormandie (estimée)', `<span style="${neg(x.cfAfterTax)}">${fmt2(x.cfAfterTax / 12)}</span>`) : ''}
+  ${row('Rendement brut', (x.grossYield * 100).toFixed(2).replace('.', ',') + ' %')}${row('Rendement net de charges', (x.netYield * 100).toFixed(2).replace('.', ',') + ' %')}
+  ${row('Valeur du bien − capital restant dû', `<span style="${neg(x.value - x.crd)}">${fmt(x.value - x.crd)}</span>`, true)}
+  <p style="font-size:11px; color:var(--text-secondary); margin:6px 0 0;">Estimations hors impôt sur les loyers. Le cash-flow utilise la mensualité après différé.</p>
+  <h3 style="margin:16px 0 4px; font-size:15px;">📅 Échéances</h3>`;
+  const dl = [];
+  if (x.am && x.am.deferEndDate && x.am.deferMonths) dl.push({ label: 'Fin du différé du prêt', date: x.am.deferEndDate, auto: true });
+  if (d.rentStart) dl.push({ label: 'Première mise en location', date: d.rentStart.length === 7 ? d.rentStart + '-01' : d.rentStart, auto: true });
+  if (d.rentStart) { const y = Number(d.rentStart.slice(0, 4)) + d.years; dl.push({ label: 'Fin de l\'engagement Denormandie (' + d.years + ' ans)', date: y + d.rentStart.slice(4, 7) + '-01', auto: true }); }
+  if (x.am && x.am.endDate) dl.push({ label: 'Dernière échéance du prêt', date: x.am.endDate, auto: true });
+  im.deadlines.forEach(q => dl.push({ label: q.label, date: q.date, id: q.id }));
+  dl.sort((a, b) => a.date.localeCompare(b.date));
+  if (!dl.length) h += '<p style="font-size:12px;">Aucune échéance.</p>';
+  dl.forEach(q => {
+    const days = Math.round((new Date(q.date) - new Date(today)) / 86400000);
+    const when = days < 0 ? 'passé' : days === 0 ? 'aujourd\'hui' : 'dans ' + (days > 60 ? Math.round(days / 30.4) + ' mois' : days + ' j');
+    h += `<div style="display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:3px 0; border-bottom:1px solid var(--border); ${days < 0 ? 'opacity:.55;' : ''}"><span>${esc(q.label)}</span><span>${esc(fmtDateFr ? fmtDateFr(q.date) : q.date)} · ${when}${q.id ? ` <button type="button" class="export-btn" style="padding:2px 8px;" onclick="delImmoDeadline('${q.id}')">✕</button>` : ''}</span></div>`;
+  });
+  h += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;"><input type="text" id="id-label" placeholder="Échéance (ex : livraison cuisine)"><input type="date" id="id-date"></div><button type="button" class="export-btn" onclick="addImmoDeadline()" style="margin-top:6px;">➕ Ajouter une échéance</button>`;
+  root.innerHTML = h;
+}
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function dupCheck(form) {
@@ -7564,7 +7667,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 28; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 29; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
