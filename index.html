@@ -664,6 +664,7 @@
     <button type="button" class="pnav active" data-page="mois" onclick="showPage('mois')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="pl">Mois</span></button>
     <button type="button" class="pnav" data-page="patrimoine" onclick="showPage('patrimoine')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5 12 4l8.5 5.5M5 20h14M6.5 10.5v7M10.5 10.5v7M13.5 10.5v7M17.5 10.5v7"/></svg></span><span class="pl">Patrimoine</span></button>
     <button type="button" class="pnav" data-page="budget" onclick="showPage('budget')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z"/></svg></span><span class="pl">Budget</span></button>
+    <button type="button" class="pnav" data-page="projection" onclick="showPage('projection')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5 9 12l3.5 3.5 8-9.5"/><path d="M15.5 6H20.5v5"/></svg></span><span class="pl">Projection</span></button>
   </nav>
 
   <div id="page-mois" class="page active">
@@ -1121,6 +1122,10 @@
 
   </div>
 
+  <div id="page-projection" class="page">
+    <div class="section" id="proj-root"></div>
+  </div>
+
   <div id="page-reglages" class="page">
   <div class="section" id="data-section">
     <h2>☁️ Synchronisation &amp; données</h2>
@@ -1288,6 +1293,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
+          <li><strong>Projection</strong> : l'onglet « Projection » simule ton avenir (trésorerie, épargne, patrimoine net) à 12, 24, 36 ou 60 mois, avec des scénarios comparables : bien loué ou non, augmentation de salaire, fin d'un crédit, dépense ponctuelle. Elle lit ton budget mais ne modifie jamais tes pages principales.</li>
           <li><strong>Saisie unique</strong> : une seule fenêtre de saisie pour toutes les opérations. Dans chaque bloc de compte, « Ajouter une opération » (et le ✏️ d'une ligne) ouvre cette fenêtre avec le compte déjà choisi. « Ajouter et continuer » enregistre sans fermer.</li>
           <li><strong>Virement entre comptes</strong> : type « Virement entre comptes » avec « De » (compte qui envoie) et « Vers » (compte qui reçoit) ; le bouton ⇄ les inverse. L'épargne peut être l'un ou l'autre</li>
           <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
@@ -2890,11 +2896,11 @@ function update() {
   saveState(state);
 }
 
-const PAGE_OF = { mois: 'mois', budget: 'budget', patrimoine: 'patrimoine', reglages: 'reglages', aide: 'aide',
+const PAGE_OF = { mois: 'mois', budget: 'budget', patrimoine: 'patrimoine', projection: 'projection', reglages: 'reglages', aide: 'aide',
   historique: 'mois', prevu: 'mois', simulation: 'budget', graphiques: 'budget',
   epargne: 'patrimoine', credit: 'patrimoine', fiscal: 'patrimoine', recapitulatif: 'patrimoine', tutoriel: 'aide' };
 
-const PAGE_TITLES = { mois: 'Mon mois', budget: 'Mon budget', patrimoine: 'Mon patrimoine', reglages: 'Réglages', aide: 'Aide' };
+const PAGE_TITLES = { mois: 'Mon mois', budget: 'Mon budget', patrimoine: 'Mon patrimoine', projection: 'Ma projection', reglages: 'Réglages', aide: 'Aide' };
 function applyActivePage(page) {
   activePage = page;
   const hd = document.getElementById('page-heading');
@@ -2920,6 +2926,7 @@ function renderPage(page) {
   if (page === 'mois') { renderMonthLabel(); renderExpenseList(); renderPayPlan(); renderPlanVsActual(); }
   if (page === 'budget') { updateCharts(); renderAnnual(); }
   if (page === 'patrimoine') { ['blk-epargne', 'blk-credit', 'blk-fiscal', 'blk-recapitulatif'].forEach(k => BLOCK_RENDER[k]()); renderNetWorth(); }
+  if (page === 'projection') renderProjection();
   if (page === 'reglages') { if (typeof renderSyncUI === 'function') renderSyncUI(); renderRestorePoints(); }
 }
 
@@ -5762,6 +5769,166 @@ function exportTaxCsv() {
   a.href = url; a.download = 'fiscalite-' + Y + '.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
 }
 
+
+// ---------- page Projection (lecture seule des données principales) ----------
+const PROJ_KEY = 'budget-projection-v1';
+function projId() { return 's' + Math.random().toString(36).slice(2, 8); }
+function defaultProj() {
+  return { horizon: 24, savRate: 2, propGrowth: 0, startCash: '', useAmort: true, current: '',
+    scenarios: [
+      { id: 'cur', name: 'Situation actuelle (non loué)', rented: false, rent: 0, rentStart: '', raisePct: 0, raiseFrom: '', extras: [], oneoffs: [] },
+      { id: 'rent', name: 'Bien loué', rented: true, rent: 0, rentStart: '', raisePct: 0, raiseFrom: '', extras: [], oneoffs: [] }
+    ] };
+}
+function normalizeProj(t) {
+  const d = defaultProj();
+  if (!t || typeof t !== 'object') return d;
+  const o = Object.assign({}, d, t);
+  o.horizon = [12, 24, 36, 60].includes(Number(o.horizon)) ? Number(o.horizon) : 24;
+  o.scenarios = (Array.isArray(o.scenarios) && o.scenarios.length ? o.scenarios : d.scenarios).filter(x => x && x.id).map(x => Object.assign({ name: 'Scénario', rented: false, rent: 0, rentStart: '', raisePct: 0, raiseFrom: '', extras: [], oneoffs: [] }, x, { extras: Array.isArray(x.extras) ? x.extras : [], oneoffs: Array.isArray(x.oneoffs) ? x.oneoffs : [] }));
+  if (!o.scenarios.length) o.scenarios = d.scenarios;
+  if (!o.scenarios.some(x => x.id === o.current)) o.current = o.scenarios[0].id;
+  return o;
+}
+let projData = defaultProj();
+let projMetric = 'net', projChart = null;
+(function () { try { const raw = localStorage.getItem(PROJ_KEY); if (raw) projData = normalizeProj(JSON.parse(raw)); else projData.current = projData.scenarios[0].id; } catch (e) { /* ignore */ } })();
+function saveProj() { scheduleModifiedCheck(); try { localStorage.setItem(PROJ_KEY, JSON.stringify(projData)); } catch (e) { console.warn(e); } }
+function projScenario() { return projData.scenarios.find(x => x.id === projData.current) || projData.scenarios[0]; }
+const projMonthLabel = (key) => { const [y, m] = key.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }); };
+
+// Calcule un scénario à partir d'une COPIE des données courantes ; n'écrit jamais dans les pages principales
+function projCompute(sc) {
+  const P = projData, cur = getPeriodKey(localToday(), cycleStartDay);
+  let rows = [];
+  if (P.useAmort) { try { const am = buildAmortization(mortgage); rows = (am && am.rows) || []; } catch (e) { rows = []; } }
+  const hasLoan = rows.length > 0;
+  const creditItem = items.find(i => i.id === 'credit');
+  let salary = 0, expenses = 0, savingsC = 0;
+  items.forEach(it => {
+    const v = Number(it.value) || 0;
+    if (it.type === 'income') { if (it.id !== 'loyer') salary += v; }
+    else if (it.type === 'savings') savingsC += v;
+    else if (!(hasLoan && it.id === 'credit')) expenses += v;
+  });
+  const startCash = P.startCash !== '' && !isNaN(Number(P.startCash)) ? Number(P.startCash) : accountsTotalAt(cur);
+  let cash = startCash, sav = estimatedSavingsAt(localToday());
+  const prop0 = Number(mortgage.propertyValue) || 0;
+  const out = [];
+  let minCash = cash, minKey = cur;
+  for (let k = 1; k <= P.horizon; k++) {
+    const key = shiftPeriod(cur, k);
+    const raise = sc.raisePct && sc.raiseFrom && key >= sc.raiseFrom ? 1 + Number(sc.raisePct) / 100 : 1;
+    let income = salary * raise;
+    if (sc.rented && Number(sc.rent) > 0 && (!sc.rentStart || key >= sc.rentStart)) income += Number(sc.rent);
+    let credit = 0;
+    if (hasLoan) { const r = rows.find(x => (x.date || '').slice(0, 7) === key); credit = r ? (Number(r.total) || 0) : 0; }
+    const exp = expenses + credit;
+    let extra = 0;
+    sc.extras.forEach(x => { if ((!x.from || key >= x.from) && (!x.to || key <= x.to)) extra += Number(x.amount) || 0; });
+    sc.oneoffs.forEach(x => { if (x.month === key) extra += Number(x.amount) || 0; });
+    const flow = income - exp - savingsC + extra;
+    cash += flow;
+    sav = sav * (1 + (Number(P.savRate) || 0) / 1200) + savingsC;
+    const lastDay = key + '-28';
+    const crd = hasLoan ? mortgageCrdAt(lastDay) : 0;
+    const prop = prop0 * Math.pow(1 + (Number(P.propGrowth) || 0) / 1200, k);
+    const net = cash + sav + prop - crd;
+    if (cash < minCash) { minCash = cash; minKey = key; }
+    out.push({ key, income, exp, savingsC, extra, flow, cash, sav, crd, prop, net });
+  }
+  return { rows: out, minCash, minKey, startCash, avgFlow: out.reduce((a, r) => a + r.flow, 0) / (out.length || 1) };
+}
+function projSet(k, v) { projData[k] = (k === 'horizon') ? Number(v) : (k === 'useAmort' ? !!v : v); saveProj(); renderProjection(); }
+function projScSet(k, v) {
+  const sc = projScenario();
+  if (k === 'rented') sc.rented = !!v;
+  else if (k === 'rent' || k === 'raisePct') sc[k] = parseFloat(v) || 0;
+  else sc[k] = v;
+  saveProj(); renderProjection();
+}
+function projPick(id) { projData.current = id; saveProj(); renderProjection(); }
+function projNewScenario(copy) {
+  const base = copy ? deepClone(projScenario()) : { name: 'Nouveau scénario', rented: false, rent: 0, rentStart: '', raisePct: 0, raiseFrom: '', extras: [], oneoffs: [] };
+  base.id = projId(); if (copy) base.name += ' (copie)';
+  projData.scenarios.push(base); projData.current = base.id; saveProj(); renderProjection();
+}
+function projDeleteScenario() {
+  if (projData.scenarios.length <= 1) { alert('Garde au moins un scénario.'); return; }
+  if (!confirm('Supprimer ce scénario ? (Tes données du budget ne sont pas touchées.)')) return;
+  projData.scenarios = projData.scenarios.filter(x => x.id !== projData.current);
+  projData.current = projData.scenarios[0].id; saveProj(); renderProjection();
+}
+function projAddExtra() {
+  const g = (i) => document.getElementById(i);
+  const amount = parseFloat(g('pj-x-amount').value);
+  if (isNaN(amount) || amount === 0) { alert('Indique un montant mensuel (positif = gain, négatif = coût).'); return; }
+  projScenario().extras.push({ label: g('pj-x-label').value.trim() || 'Ajustement', amount, from: g('pj-x-from').value || '', to: g('pj-x-to').value || '' });
+  saveProj(); renderProjection();
+}
+function projAddOneoff() {
+  const g = (i) => document.getElementById(i);
+  const amount = parseFloat(g('pj-o-amount').value), month = g('pj-o-month').value;
+  if (isNaN(amount) || amount === 0 || !month) { alert('Indique un montant et un mois.'); return; }
+  projScenario().oneoffs.push({ label: g('pj-o-label').value.trim() || 'Opération ponctuelle', amount, month });
+  saveProj(); renderProjection();
+}
+function projDelItem(kind, i) { projScenario()[kind].splice(i, 1); saveProj(); renderProjection(); }
+function projMetricSet(m) { projMetric = m; renderProjection(); }
+function renderProjection() {
+  const root = document.getElementById('proj-root');
+  if (!root) return;
+  const P = projData, sc = projScenario();
+  const res = P.scenarios.map(x => ({ sc: x, r: projCompute(x) }));
+  const cur = res.find(x => x.sc.id === sc.id);
+  const last = (x) => x.r.rows[x.r.rows.length - 1] || {};
+  const nm = (m) => `<input type="month" value="${esc(m || '')}"`;
+  let h = `<h2>📈 Projection</h2>
+  <p style="font-size:12px; color:var(--text-secondary); margin:0 0 10px;">Simulation <strong>isolée</strong> : elle lit ton budget, tes comptes et ton crédit tels qu'ils sont aujourd'hui, mais n'écrit jamais dans tes pages principales. Les scénarios sont enregistrés à part (et synchronisés).</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+    <label style="font-size:12px;">Horizon<select onchange="projSet('horizon', this.value)" style="width:100%;">${[12, 24, 36, 60].map(n => `<option value="${n}"${P.horizon === n ? ' selected' : ''}>${n} mois</option>`).join('')}</select></label>
+    <label style="font-size:12px;">Rendement épargne (%/an)<input type="number" step="0.1" value="${esc(P.savRate)}" onchange="projSet('savRate', this.value)" style="width:100%; box-sizing:border-box;"></label>
+    <label style="font-size:12px;">Trésorerie de départ (€)<input type="number" step="1" placeholder="auto : ${fmt(accountsTotalAt(getPeriodKey(localToday(), cycleStartDay)))}" value="${esc(P.startCash)}" onchange="projSet('startCash', this.value)" style="width:100%; box-sizing:border-box;"></label>
+    <label style="font-size:12px;">Valeur du bien (%/an)<input type="number" step="0.1" value="${esc(P.propGrowth)}" onchange="projSet('propGrowth', this.value)" style="width:100%; box-sizing:border-box;"></label>
+  </div>
+  <label style="font-size:12px; display:flex; gap:6px; align-items:center; margin-bottom:12px;"><input type="checkbox" ${P.useAmort ? 'checked' : ''} onchange="projSet('useAmort', this.checked)" style="width:auto;"> Mensualité du crédit selon le tableau d'amortissement (fin de différé, etc.)</label>
+  <h3 style="margin:8px 0; font-size:15px;">Comparaison à ${P.horizon} mois</h3>
+  <div style="overflow-x:auto;"><table style="width:100%; font-size:12px; border-collapse:collapse;"><tr style="text-align:left;"><th>Scénario</th><th>Trésorerie</th><th>Épargne</th><th>Patrimoine net</th><th>Solde mini</th><th>Flux moy./mois</th></tr>
+  ${res.map(x => `<tr style="border-top:1px solid var(--border);${x.sc.id === sc.id ? 'font-weight:700;' : ''}"><td style="padding:4px 4px 4px 0;">${esc(x.sc.name)}</td><td>${fmt(last(x).cash || 0)}</td><td>${fmt(last(x).sav || 0)}</td><td>${fmt(last(x).net || 0)}</td><td style="color:${x.r.minCash < 0 ? 'var(--accent-bad)' : 'inherit'}">${fmt(x.r.minCash)}<br><span style="font-weight:400; color:var(--text-secondary);">${projMonthLabel(x.r.minKey)}</span></td><td>${fmt(x.r.avgFlow)}</td></tr>`).join('')}</table></div>
+  <div style="display:flex; gap:6px; margin:12px 0 4px; flex-wrap:wrap;">${[['net', 'Patrimoine net'], ['cash', 'Trésorerie'], ['sav', 'Épargne']].map(m => `<button type="button" class="export-btn" onclick="projMetricSet('${m[0]}')" style="${projMetric === m[0] ? 'background:var(--accent); color:#fff;' : ''}">${m[1]}</button>`).join('')}</div>
+  <div class="chart-container"><canvas id="proj-chart"></canvas></div>
+  <h3 style="margin:16px 0 6px; font-size:15px;">Scénario</h3>
+  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+    <select onchange="projPick(this.value)">${P.scenarios.map(x => `<option value="${x.id}"${x.id === sc.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    <button type="button" class="export-btn" onclick="projNewScenario(false)">➕ Nouveau</button><button type="button" class="export-btn" onclick="projNewScenario(true)">⧉ Dupliquer</button><button type="button" class="export-btn" onclick="projDeleteScenario()">🗑 Supprimer</button>
+  </div>
+  <label style="font-size:12px; display:block; margin-bottom:8px;">Nom<input type="text" value="${esc(sc.name)}" onchange="projScSet('name', this.value)" style="width:100%; box-sizing:border-box;"></label>
+  <div class="bp-row"><label style="font-size:13px; display:flex; gap:6px; align-items:center;"><input type="checkbox" ${sc.rented ? 'checked' : ''} onchange="projScSet('rented', this.checked)" style="width:auto;"> Bien loué</label>
+    ${sc.rented ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;"><label style="font-size:12px;">Loyer mensuel (€)<input type="number" step="1" value="${esc(sc.rent)}" onchange="projScSet('rent', this.value)" style="width:100%; box-sizing:border-box;"></label><label style="font-size:12px;">1er loyer (mois)${nm(sc.rentStart)} onchange="projScSet('rentStart', this.value)" style="width:100%; box-sizing:border-box;"></label></div>` : ''}</div>
+  <div class="bp-row"><div style="font-size:13px;">Augmentation de salaire</div><div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;"><label style="font-size:12px;">En %<input type="number" step="0.1" value="${esc(sc.raisePct)}" onchange="projScSet('raisePct', this.value)" style="width:100%; box-sizing:border-box;"></label><label style="font-size:12px;">À partir de${nm(sc.raiseFrom)} onchange="projScSet('raiseFrom', this.value)" style="width:100%; box-sizing:border-box;"></label></div></div>
+  <div class="bp-row"><div style="font-size:13px;">Changements mensuels <span style="font-size:11px; color:var(--text-secondary);">(ex : fin d'un crédit conso = +150 ; nouvelle charge = −80)</span></div>
+    ${sc.extras.map((x, i) => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:3px 0;"><span>${esc(x.label)} · ${x.from ? projMonthLabel(x.from) : 'dès maintenant'} → ${x.to ? projMonthLabel(x.to) : 'sans fin'}</span><span>${x.amount > 0 ? '+' : ''}${fmt(x.amount)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="projDelItem('extras', ${i})">✕</button></span></div>`).join('')}
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;"><input type="text" id="pj-x-label" placeholder="Libellé (ex : fin Cofidis)"><input type="number" id="pj-x-amount" step="1" placeholder="€ / mois (+ gain, − coût)"><label style="font-size:11px;">De<input type="month" id="pj-x-from" style="width:100%; box-sizing:border-box;"></label><label style="font-size:11px;">Jusqu'à (vide = sans fin)<input type="month" id="pj-x-to" style="width:100%; box-sizing:border-box;"></label></div><button type="button" class="export-btn" onclick="projAddExtra()" style="margin-top:6px;">➕ Ajouter</button></div>
+  <div class="bp-row"><div style="font-size:13px;">Opérations ponctuelles <span style="font-size:11px; color:var(--text-secondary);">(prime, travaux, voyage…)</span></div>
+    ${sc.oneoffs.map((x, i) => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:3px 0;"><span>${esc(x.label)} · ${projMonthLabel(x.month)}</span><span>${x.amount > 0 ? '+' : ''}${fmt(x.amount)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="projDelItem('oneoffs', ${i})">✕</button></span></div>`).join('')}
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;"><input type="text" id="pj-o-label" placeholder="Libellé"><input type="number" id="pj-o-amount" step="1" placeholder="Montant (€)"><input type="month" id="pj-o-month"><button type="button" class="export-btn" onclick="projAddOneoff()">➕ Ajouter</button></div></div>
+  <details style="margin-top:12px;" open><summary style="cursor:pointer; font-weight:600; font-size:13px;">Détail mois par mois — ${esc(sc.name)}</summary>
+  <div style="overflow-x:auto; margin-top:6px;"><table style="width:100%; font-size:11px; border-collapse:collapse; white-space:nowrap;"><tr style="text-align:right;"><th style="text-align:left;">Mois</th><th>Entrées</th><th>Sorties</th><th>Épargne</th><th>Autres</th><th>Flux</th><th>Trésorerie</th><th>Épargne cumulée</th><th>Net</th></tr>
+  ${cur.r.rows.map(r => `<tr style="text-align:right; border-top:1px solid var(--border);"><td style="text-align:left;">${projMonthLabel(r.key)}</td><td>${fmt(r.income)}</td><td>${fmt(r.exp)}</td><td>${fmt(r.savingsC)}</td><td>${r.extra ? fmt(r.extra) : ''}</td><td>${fmt(r.flow)}</td><td style="color:${r.cash < 0 ? 'var(--accent-bad)' : 'inherit'}">${fmt(r.cash)}</td><td>${fmt(r.sav)}</td><td>${fmt(r.net)}</td></tr>`).join('')}</table></div></details>
+  <p style="font-size:11px; color:var(--text-secondary); margin-top:10px;">Base : montants prévus de ta page Budget (hors poste « Loyer appartement », géré par le scénario), épargne actuelle estimée, crédit selon ton tableau. C'est une estimation : les imprévus et les variations réelles ne sont pas modélisés.</p>`;
+  root.innerHTML = h;
+  if (typeof Chart === 'undefined') return;
+  const canvas = document.getElementById('proj-chart');
+  if (!canvas) return;
+  try { if (projChart) projChart.destroy(); } catch (e) { /* ignore */ }
+  const colors = ['#2e7bd6', '#e8873a', '#2e9e5b', '#9b59b6', '#c0392b', '#16a085'];
+  projChart = new Chart(canvas, {
+    type: 'line',
+    data: { labels: res[0].r.rows.map(r => projMonthLabel(r.key)), datasets: res.map((x, i) => ({ label: x.sc.name, data: x.r.rows.map(r => Math.round(r[projMetric])), borderColor: colors[i % colors.length], backgroundColor: colors[i % colors.length], pointRadius: 0, borderWidth: x.sc.id === sc.id ? 3 : 1.5, tension: 0.2 })) },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { ticks: { callback: (v) => Math.round(v).toLocaleString('fr-FR') + ' €' } } } }
+  });
+}
+
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function dupCheck(form) {
@@ -7327,7 +7494,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 26; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 27; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -7925,6 +8092,8 @@ function applyRestoredData(restored) {
   reconciliations = get(RECONCILIATION_KEY) || {};
   balancePoints = get(BALANCE_POINTS_KEY) || {};
   taxData = normalizeTax(get(TAX_KEY));
+  projData = normalizeProj(get(PROJ_KEY));
+  try { localStorage.setItem(PROJ_KEY, JSON.stringify(projData)); } catch (e) { /* ignore */ }
   try { localStorage.setItem(TAX_KEY, JSON.stringify(taxData)); } catch (e) { /* ignore */ }
   mortgage = normalizeMortgage(get(MORTGAGE_KEY));
   if (restored[MIGRATIONS_KEY] !== undefined) {
@@ -8110,6 +8279,7 @@ function clearAllData() {
   localStorage.removeItem(BALANCE_POINTS_KEY);
   balancePoints = {};
   localStorage.removeItem(TAX_KEY); taxData = defaultTax();
+  localStorage.removeItem(PROJ_KEY); projData = defaultProj();
   localStorage.removeItem(MIGRATIONS_KEY);
   localStorage.removeItem(ENTRY_DEFAULTS_KEY);
   localStorage.removeItem(LAST_EXPORT_KEY);
@@ -8166,7 +8336,7 @@ const SYNC_META_KEY = 'budget-sync-v1';
 const FIREBASE_VER = '12.11.0';
 const SYNC_DATA_KEYS = [GROUPS_STORAGE_KEY, STORAGE_KEY, HISTORY_STORAGE_KEY, OPENING_BALANCE_KEY, SETTINGS_KEY,
   SAVINGS_STORAGE_KEY, ACCOUNTS_STORAGE_KEY, CHECKING_ACCOUNTS_KEY, ACCOUNT_OPENING_KEY, RECURRING_KEY,
-  MORTGAGE_KEY, RECONCILIATION_KEY, BALANCE_POINTS_KEY, TAX_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
+  MORTGAGE_KEY, RECONCILIATION_KEY, BALANCE_POINTS_KEY, TAX_KEY, PROJ_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
 const SYNC_PBKDF2_ITER = 210000;
 const SYNC_MAX_BYTES = 900000;
 
@@ -8244,6 +8414,7 @@ function buildSyncPayload() {
   p[RECONCILIATION_KEY] = JSON.stringify(reconciliations);
   p[BALANCE_POINTS_KEY] = JSON.stringify(balancePoints);
   p[TAX_KEY] = JSON.stringify(taxData);
+  p[PROJ_KEY] = JSON.stringify(projData);
   p[MIGRATIONS_KEY] = migRaw || '{}';
   if (lastModified) p[LAST_MODIFIED_KEY] = lastModified;
   return p;
