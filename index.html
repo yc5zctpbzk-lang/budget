@@ -692,12 +692,6 @@
 
     <div class="section">
       <h2>Solde du mois</h2>
-      <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:16px;">
-        <div class="savings-field" style="max-width:260px;">
-          <label for="cycle-start-day-input">Jour de début de ta période (jour de paie)</label>
-          <input type="number" id="cycle-start-day-input" min="1" max="28" step="1">
-        </div>
-      </div>
       <div class="metrics" style="margin-bottom:0;">
         <div class="metric"><p class="label">Solde de départ (tes comptes)</p><p class="value" id="month-opening">0 €</p></div>
         <div class="metric"><p class="label">Recettes du mois</p><p class="value" id="month-income" style="color:var(--accent-good);">0 €</p></div>
@@ -707,6 +701,14 @@
       </div>
       <p style="margin:10px 0 0;"><button type="button" class="export-btn" onclick="openBalancePoint()">⚖️ Faire le point sur mes comptes</button></p>
       <div id="bp-gap-box"></div>
+      <details class="sub" id="sub-period-set" style="margin-top:10px;"><summary style="cursor:pointer; font-size:13px; font-weight:600;">⚙️ Réglage de la période</summary>
+      <div style="display:flex; gap:20px; flex-wrap:wrap; margin-bottom:16px;">
+        <div class="savings-field" style="max-width:260px;">
+          <label for="cycle-start-day-input">Jour de début de ta période (jour de paie)</label>
+          <input type="number" id="cycle-start-day-input" min="1" max="28" step="1">
+        </div>
+      </div>
+      </details>
       <p class="sync-help" id="month-sum-note" style="margin:10px 0 0;">Calculé à partir de tes comptes : solde de départ de chaque compte + ses opérations de la période. Les virements entre tes comptes s'annulent, les versements vers l'épargne sont déduits.</p>
       <p class="sync-help" id="month-manual-note" style="margin:6px 0 0;"></p>
     </div>
@@ -731,24 +733,6 @@
         <button type="button" id="expense-continue-btn" class="continue-btn" onclick="addAndContinue()">Ajouter et continuer</button>
         <button id="expense-cancel-btn" onclick="cancelEditExpense()" style="display:none; background:var(--bg); color:var(--text-secondary); border:1px solid var(--border);">Annuler</button>
       </div>
-      </details>
-      <details class="sub" id="sub-search">
-        <summary><h2>🔎 Rechercher une opération</h2></summary>
-        <p class="sync-help" style="margin:0 0 8px;">Cherche dans <strong>toutes les périodes</strong> pour savoir si une opération est déjà saisie.</p>
-        <div class="history-toolbar" id="srch-form">
-          <label>Libellé <input type="text" id="srch-text" placeholder="contient…" autocomplete="off"></label>
-          <label>Montant de <input type="number" id="srch-min" step="0.01" min="0" style="width:90px;"></label>
-          <label>à <input type="number" id="srch-max" step="0.01" min="0" style="width:90px;"></label>
-          <label>Du <input type="date" id="srch-from"></label>
-          <label>au <input type="date" id="srch-to"></label>
-          <label>Type <select id="srch-type"><option value="all">Tous</option><option value="expense">Dépenses</option><option value="income">Recettes</option><option value="transfer">Virements</option></select></label>
-          <label>Catégorie <select id="srch-cat"></select></label>
-          <label>Compte <select id="srch-acc"></select></label>
-          <button type="button" class="export-btn sync-secondary" onclick="resetSearch()">✕ Réinitialiser</button>
-          <button type="button" class="export-btn" onclick="findDuplicates()">Détecter les doublons</button>
-        </div>
-        <p class="sync-help" id="srch-summary" style="margin:0 0 8px;"></p>
-        <div id="srch-results"></div>
       </details>
       <details class="sub" id="sub-list" open>
         <summary><h2>📋 Opérations de la période</h2></summary>
@@ -775,6 +759,7 @@
           <select id="history-account-filter" onchange="renderExpenseList()"></select>
         </label>
       </div>
+      <details class="sub" id="sub-adv-filters" style="margin:6px 0 8px;"><summary style="cursor:pointer; font-size:13px; font-weight:600;">🎚️ Filtres avancés (mois civil, dates)</summary>
       <div class="history-toolbar history-datebar">
         <label>Mois civil
           <select id="history-month-filter" onchange="renderExpenseList()" title="Affiche les opérations d'un mois du 1er au dernier jour, quelle que soit la période de paie"></select>
@@ -783,16 +768,35 @@
         <label>au <input type="date" id="history-date-to" onchange="renderExpenseList()"></label>
         <button type="button" id="history-filter-reset" class="export-btn sync-secondary" onclick="resetDateFilters()" style="display:none;">✕ Réinitialiser</button>
       </div>
+      </details>
       <p class="sync-help" id="history-filter-summary" style="margin:0 0 8px;display:none;"></p>
       <div class="history-table-header">
         <span>Date</span><span>Catégorie</span><span>Compte</span><span>Libellé</span><span style="text-align:right;">Montant</span><span></span>
       </div>
       <div id="expense-list" class="expense-list"></div>
       </details>
+      <details class="sub" id="sub-search">
+        <summary><h2>🔎 Rechercher une opération</h2></summary>
+        <p class="sync-help" style="margin:0 0 8px;">Cherche dans <strong>toutes les périodes</strong> pour savoir si une opération est déjà saisie.</p>
+        <div class="history-toolbar" id="srch-form">
+          <label>Libellé <input type="text" id="srch-text" placeholder="contient…" autocomplete="off"></label>
+          <label>Montant de <input type="number" id="srch-min" step="0.01" min="0" style="width:90px;"></label>
+          <label>à <input type="number" id="srch-max" step="0.01" min="0" style="width:90px;"></label>
+          <label>Du <input type="date" id="srch-from"></label>
+          <label>au <input type="date" id="srch-to"></label>
+          <label>Type <select id="srch-type"><option value="all">Tous</option><option value="expense">Dépenses</option><option value="income">Recettes</option><option value="transfer">Virements</option></select></label>
+          <label>Catégorie <select id="srch-cat"></select></label>
+          <label>Compte <select id="srch-acc"></select></label>
+          <button type="button" class="export-btn sync-secondary" onclick="resetSearch()">✕ Réinitialiser</button>
+          <button type="button" class="export-btn" onclick="findDuplicates()">Détecter les doublons</button>
+        </div>
+        <p class="sync-help" id="srch-summary" style="margin:0 0 8px;"></p>
+        <div id="srch-results"></div>
+      </details>
     </div>
 
     <div class="section" id="recurring-section">
-      <details class="sub" id="sub-rec" open>
+      <details class="sub" id="sub-rec">
         <summary><h2>🔁 Opérations récurrentes</h2></summary>
       <p style="font-size:12px; color:var(--text-secondary); margin:0 0 12px;">
         Déclare une fois tes opérations régulières (loyer, abonnements, virements d'épargne…). En mode 🔁 automatique, chacune s'inscrit toute seule le jour prévu (à l'ouverture de l'appli) ; en mode ≈ « montant à vérifier », elle s'inscrit avec le montant prévu, à corriger quand tu connais le vrai. Le bouton « Insérer » ajoute d'un coup toute la période affichée, sans doublon. Tu peux aussi transformer une ligne existante avec le bouton 🔁 de l'historique.
@@ -3113,6 +3117,7 @@ function applyTypeFilter(entries, f) {
 }
 
 function renderExpenseList() {
+  try { syncAdvFiltersOpen(); } catch (e) { /* ignore */ }
   rebuildTransferIndex();
   renderMonthSummary();
   try { renderBalanceGap(); } catch (e) { console.warn(e); }
@@ -3201,6 +3206,11 @@ function populateMonthFilter() {
     }).join('');
     sel.value = list.includes(prev) ? prev : '';
   }
+}
+function syncAdvFiltersOpen() {
+  const d = document.getElementById('sub-adv-filters'); if (!d) return;
+  const ids = ['history-month-filter', 'history-date-from', 'history-date-to'];
+  if (ids.some(i => { const el = document.getElementById(i); return el && el.value; })) d.open = true;
 }
 function resetDateFilters() {
   ['history-month-filter', 'history-date-from', 'history-date-to'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
@@ -7699,7 +7709,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 30; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 31; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
