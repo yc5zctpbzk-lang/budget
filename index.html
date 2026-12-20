@@ -544,11 +544,17 @@
   @keyframes qaFade { from { opacity: 0; } to { opacity: 1; } }
   .expense-form.in-sheet { display: flex; flex-direction: column; gap: 10px; margin: 0; }
   .expense-form.in-sheet > * { width: 100%; flex: none; }
-  .expense-form.in-sheet #expense-amount { order: -5; font-size: 28px !important; font-weight: 700; text-align: center; padding: 14px; }
-  .expense-form.in-sheet #expense-type { order: -4; }
+  .swap-btn { flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text-primary); cursor: pointer; font-size: 16px; line-height: 1; }
+  .continue-btn { background: var(--bg) !important; color: var(--accent) !important; border: 1px solid var(--accent) !important; }
+  .expense-form:not(.in-sheet) #expense-continue-btn { display: none; }
+  .expense-form.in-sheet #expense-swap-btn { width: auto; align-self: center; order: -6; }
+  .expense-form.in-sheet #expense-continue-btn { padding: 12px; font-size: 15px; }
+  .expense-form.in-sheet #expense-amount { order: -9; font-size: 28px !important; font-weight: 700; text-align: center; padding: 14px; }
+  .expense-form.in-sheet #expense-type { order: -8; }
+  .expense-form.in-sheet #expense-account { order: -7; }
+  .expense-form.in-sheet #expense-to-account { order: -5; }
+  .expense-form.in-sheet #expense-category { order: -4; }
   .expense-form.in-sheet #expense-label { order: -3; }
-  .expense-form.in-sheet #expense-category, .expense-form.in-sheet #expense-to-account { order: -2; }
-  .expense-form.in-sheet #expense-account { order: -1; }
   #qa-slot #quick-entry-wrap > p { display: none; }
   .expense-form.in-sheet #expense-submit-btn { padding: 14px; font-size: 16px; margin-top: 4px; }
   #qa-slot #quick-entry-wrap { margin-bottom: 10px; }
@@ -712,15 +718,16 @@
         <select id="expense-type" onchange="toggleTransferFields('expense')">
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
-          <option value="transfer">Virement vers un compte</option>
-          <option value="transfer-in">Virement depuis un compte</option>
+          <option value="transfer">Virement entre comptes</option>
         </select>
         <select id="expense-category"></select>
         <select id="expense-account"></select>
+        <button type="button" id="expense-swap-btn" class="swap-btn" style="display:none;" onclick="swapTransferAccounts('expense')" title="Inverser « De » et « Vers »" aria-label="Inverser les deux comptes">⇄</button>
+        <select id="expense-to-account" style="display:none;" title="Vers : compte qui reçoit"></select>
         <input type="text" id="expense-label" list="label-suggestions" autocomplete="off" placeholder="Libellé (ex: Repas restaurant)">
         <input type="number" id="expense-amount" placeholder="Montant (€)" step="0.01" min="0">
-        <select id="expense-to-account" style="display:none;" title="Compte destinataire du virement"></select>
         <button id="expense-submit-btn" onclick="addExpense()">Ajouter</button>
+        <button type="button" id="expense-continue-btn" class="continue-btn" onclick="addAndContinue()">Ajouter et continuer</button>
         <button id="expense-cancel-btn" onclick="cancelEditExpense()" style="display:none; background:var(--bg); color:var(--text-secondary); border:1px solid var(--border);">Annuler</button>
       </div>
       </details>
@@ -793,12 +800,12 @@
         <select id="rec-type" onchange="toggleRecurringTransfer()">
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
-          <option value="transfer">Virement vers un compte</option>
-          <option value="transfer-in">Virement depuis un compte</option>
+          <option value="transfer">Virement entre comptes</option>
         </select>
         <select id="rec-category"></select>
         <select id="rec-account"></select>
-        <select id="rec-to-account" style="display:none;" title="Compte destinataire"></select>
+        <button type="button" id="rec-swap-btn" class="swap-btn" style="display:none;" onclick="swapTransferAccounts('rec')" title="Inverser « De » et « Vers »" aria-label="Inverser les deux comptes">⇄</button>
+        <select id="rec-to-account" style="display:none;" title="Vers : compte qui reçoit"></select>
         <input type="text" id="rec-label" list="label-suggestions" autocomplete="off" placeholder="Libellé (ex: Netflix)">
         <input type="number" id="rec-amount" placeholder="Montant (€)" step="0.01" min="0">
         <input type="number" id="rec-day" placeholder="Jour du mois (1-31)" min="1" max="31" step="1">
@@ -1275,7 +1282,8 @@
         <ul>
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
-          <li><strong>Virement entre comptes</strong> : type « Virement vers un compte » (le compte choisi envoie) ou « Virement depuis un compte » (le compte choisi reçoit, et tu indiques le compte d'origine) ; les deux écritures se créent toutes seules. Vers l'<strong>épargne</strong> (💰), il n'y a qu'une sortie du compte chèque, ajoutée aux versements de l'onglet Épargne. Un virement n'est ni une dépense ni une recette.</li>
+          <li><strong>Saisie unique</strong> : une seule fenêtre de saisie pour toutes les opérations. Dans chaque bloc de compte, « Ajouter une opération » (et le ✏️ d'une ligne) ouvre cette fenêtre avec le compte déjà choisi. « Ajouter et continuer » enregistre sans fermer.</li>
+          <li><strong>Virement entre comptes</strong> : type « Virement entre comptes » avec « De » (compte qui envoie) et « Vers » (compte qui reçoit) ; le bouton ⇄ les inverse. L'épargne peut être l'un ou l'autre</li>
           <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
           <li><strong>Solder l'écart (repartir de zéro)</strong> : si tu n'arrives pas à expliquer un écart du point sur les comptes, « Solder l'écart » crée une ligne « Ajustement de solde » qui ramène le calcul au solde de ta banque. Elle est <em>hors budget</em> (ni dépense ni recette : totaux, catégories et graphiques ne bougent pas), visible dans la liste, modifiable et annulable. Au-delà de 50 €, l'appli demande confirmation. Un cumul des écarts soldés par compte s'affiche sous le point.</li>
           <li><strong>Rapprochement</strong> : en fin de période, saisis le solde réel de ta banque. L'appli affiche « ✓ rapproché » ou l'écart. « Caler le solde de départ de la période suivante » reprend ce solde réel.</li>
@@ -3051,8 +3059,8 @@ function buildHistoryRow(entry, ctx) {
   editBtn.textContent = '✏️';
   editBtn.title = 'Modifier cette ligne';
   editBtn.onclick = () => {
-    if (entry.isTransfer && ctx.prefix !== 'expense') {
-      switchTab('historique');
+    if (ctx.prefix !== 'expense') {
+      openQuickSheet();
       startEditExpense(entry, ctx.month, 'expense');
     } else {
       startEditExpense(entry, ctx.month, ctx.prefix);
@@ -3198,19 +3206,33 @@ function setSavingsSourceGroup(sel, on) {
 function toggleTransferFields(prefix) {
   const typeEl = formEl(prefix, 'type');
   if (!typeEl) return;
-  const isIn = typeEl.value === 'transfer-in';
-  const isTransfer = typeEl.value === 'transfer' || isIn;
-  if (prefix === 'expense') setSavingsSourceGroup(formEl(prefix, 'account'), typeEl.value === 'transfer');
+  const isTransfer = typeEl.value === 'transfer';
+  if (prefix === 'expense') setSavingsSourceGroup(formEl(prefix, 'account'), isTransfer);
   const acct = formEl(prefix, 'account');
-  if (acct) acct.title = isIn ? 'Compte qui reçoit le virement' : 'Compte';
+  if (acct) {
+    acct.title = isTransfer ? 'De : compte qui envoie' : 'Compte';
+    if (acct.options.length && acct.options[0].value === '') acct.options[0].textContent = isTransfer ? 'De : choisir un compte…' : 'Compte non précisé';
+  }
   const to = formEl(prefix, 'to-account');
   if (to) {
     to.style.display = isTransfer ? '' : 'none';
-    to.title = isIn ? 'Compte d\'origine du virement' : 'Compte destinataire du virement';
-    if (to.options.length && to.options[0].value === '') to.options[0].textContent = isIn ? 'Compte d\'origine…' : 'Compte destinataire…';
+    to.title = 'Vers : compte qui reçoit';
+    if (to.options.length && to.options[0].value === '') to.options[0].textContent = 'Vers : choisir un compte…';
   }
+  const swap = formEl(prefix, 'swap-btn');
+  if (swap) swap.style.display = isTransfer ? '' : 'none';
   const cat = formEl(prefix, 'category');
   if (cat) cat.style.display = isTransfer ? 'none' : '';
+}
+function swapTransferAccounts(prefix) {
+  const a = formEl(prefix, 'account'), t = formEl(prefix, 'to-account');
+  if (!a || !t) return;
+  const av = a.value, tv = t.value;
+  const okA = !tv || Array.from(a.options).some(o => o.value === tv);
+  const okT = !av || Array.from(t.options).some(o => o.value === av);
+  if (!okA || !okT) { showToast('Inversion impossible avec ces deux comptes.'); return; }
+  a.value = tv;
+  t.value = av;
 }
 
 function readEntryForm(prefix) {
@@ -3263,6 +3285,8 @@ function startEditExpense(entry, month, prefix) {
   toggleTransferFields(prefix);
   f('submit-btn').textContent = 'Enregistrer les modifications';
   f('cancel-btn').style.display = 'inline-block';
+  const cont = formEl(prefix, 'continue-btn'); if (cont) cont.style.display = 'none';
+  const qt = document.getElementById('qa-title'); if (qt && quickSheetOpen) qt.textContent = 'Modifier l\'opération';
   renderExpenseList();
 }
 
@@ -3278,7 +3302,9 @@ function cancelEditExpense() {
   if (submit) submit.textContent = 'Ajouter';
   const cancel = formEl(prefix, 'cancel-btn');
   if (cancel) cancel.style.display = 'none';
+  const cont = formEl(prefix, 'continue-btn'); if (cont) cont.style.display = '';
   editingPrefix = 'expense';
+  if (quickSheetOpen) closeQuickSheet();
 }
 
 function removeEditedEntry() {
@@ -3290,8 +3316,14 @@ function removeEditedEntry() {
   }
 }
 
+let entryKeepOpen = false;
+function addAndContinue() {
+  entryKeepOpen = true;
+  try { addExpense('expense'); } finally { entryKeepOpen = false; }
+}
 function finishEntrySave(prefix, period) {
   const fromSheet = quickSheetOpen && prefix === 'expense' && !editingEntry;
+  const editFromSheet = quickSheetOpen && !!editingEntry;
   let sheetMsg = '';
   if (fromSheet) {
     const lbl = (formEl('expense', 'label') || {}).value || '';
@@ -3315,7 +3347,12 @@ function finishEntrySave(prefix, period) {
   renderMonthLabel();
   renderExpenseList();
   updateCharts();
-  if (fromSheet) { closeQuickSheet(); showToast(sheetMsg); }
+  if (fromSheet) {
+    if (entryKeepOpen) {
+      showToast(sheetMsg);
+      const amt = formEl('expense', 'amount'); if (amt) { try { amt.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    } else { closeQuickSheet(); showToast(sheetMsg); }
+  } else if (editFromSheet) { showToast('✓ Modifié'); }
 }
 
 function addExpense(prefix) {
@@ -3357,16 +3394,16 @@ function addExpense(prefix) {
   if (f.type === 'transfer') {
     const source = f.account;
     if (!source) {
-      alert('Choisis le compte source du virement (menu « Compte »).');
+      alert('Choisis le compte « De » du virement (celui qui envoie).');
       return;
     }
     const dest = f.toAccount || guessAccountFromLabel(f.label, source);
     if (!dest) {
-      alert('Choisis le compte destinataire du virement.');
+      alert('Choisis le compte « Vers » du virement (celui qui reçoit).');
       return;
     }
     if (dest === source) {
-      alert('Le compte source et le compte destinataire doivent être différents.');
+      alert('Les comptes « De » et « Vers » doivent être différents.');
       return;
     }
     if (source.indexOf('sav:') === 0 && dest.indexOf('sav:') === 0) {
@@ -3463,21 +3500,7 @@ function buildAccountPanel(acc) {
     </div>
     <div class="section">
       <h2>Opérations — ${esc(acc.label)}</h2>
-      <div class="expense-form">
-        <input type="date" id="${p}-date">
-        <select id="${p}-type">
-          <option value="expense">Dépense</option>
-          <option value="income">Recette</option>
-          <option value="transfer">Virement vers un autre compte</option>
-          <option value="transfer-in">Virement depuis un autre compte</option>
-        </select>
-        <select id="${p}-category"></select>
-        <input type="text" id="${p}-label" list="label-suggestions" autocomplete="off" placeholder="Libellé">
-        <input type="number" id="${p}-amount" placeholder="Montant (€)" step="0.01" min="0">
-        <select id="${p}-to-account" style="display:none;"><option value="">Compte destinataire…</option>${otherOptions}${savingsAccounts.length ? '<optgroup label="Recevoir depuis un compte d\'épargne" data-from-sav="1">' + savingsAccounts.map(a => `<option value="from-sav:${esc(a.id)}">← 💰 ${esc(a.label)}</option>`).join('') + '</optgroup>' : ''}</select>
-        <button type="button" id="${p}-submit-btn">Ajouter</button>
-        <button type="button" id="${p}-cancel-btn" style="display:none; background:var(--bg); color:var(--text-secondary); border:1px solid var(--border);">Annuler</button>
-      </div>
+      <p style="margin:0 0 12px;"><button type="button" class="export-btn" id="${p}-add-btn" style="background:var(--accent); color:#fff;">➕ Ajouter une opération sur ${esc(acc.label)}</button></p>
       <div class="history-toolbar">
         <label>Trier par
           <select id="${p}-sort">
@@ -3504,9 +3527,7 @@ function buildAccountPanel(acc) {
       <div id="${p}-list" class="expense-list"></div>
     </div>`;
 
-  panel.querySelector('#' + CSS.escape(p + '-type')).addEventListener('change', () => toggleTransferFields(p));
-  panel.querySelector('#' + CSS.escape(p + '-submit-btn')).addEventListener('click', () => addExpense(p));
-  panel.querySelector('#' + CSS.escape(p + '-cancel-btn')).addEventListener('click', () => cancelEditExpense());
+  panel.querySelector('#' + CSS.escape(p + '-add-btn')).addEventListener('click', () => openQuickSheetForAccount(acc.id));
   panel.querySelector('#' + CSS.escape(p + '-sort')).addEventListener('change', () => renderAccountPanels());
   panel.querySelector('#' + CSS.escape(p + '-filter')).addEventListener('change', () => renderAccountPanels());
   panel.querySelector('#' + CSS.escape(p + '-real')).addEventListener('input', (ev) => {
@@ -3827,12 +3848,14 @@ function syncRecurringFormOptions() {
 function toggleRecurringTransfer() {
   const t = document.getElementById('rec-type');
   if (!t) return;
-  const isIn = t.value === 'transfer-in';
-  const isT = t.value === 'transfer' || isIn;
+  const isT = t.value === 'transfer' || t.value === 'transfer-in';
   setSavingsSourceGroup(document.getElementById('rec-account'), t.value === 'transfer');
+  const ra = document.getElementById('rec-account');
+  if (ra && ra.options.length && ra.options[0].value === '') ra.options[0].textContent = isT ? 'De : choisir un compte…' : 'Compte non précisé';
   const rto = document.getElementById('rec-to-account');
   rto.style.display = isT ? '' : 'none';
-  if (rto.options.length && rto.options[0].value === '') rto.options[0].textContent = isIn ? 'Compte d\'origine…' : 'Compte destinataire…';
+  if (rto.options.length && rto.options[0].value === '') rto.options[0].textContent = 'Vers : choisir un compte…';
+  const sw = document.getElementById('rec-swap-btn'); if (sw) sw.style.display = isT ? '' : 'none';
   document.getElementById('rec-category').style.display = isT ? 'none' : '';
 }
 
@@ -3973,9 +3996,9 @@ function saveRecurringForm() {
   if (isNaN(f.amount) || f.amount <= 0) { alert('Merci de renseigner un montant valide (> 0).'); return; }
   if (isNaN(f.day) || f.day < 1 || f.day > 31) { alert('Merci d\'indiquer le jour du mois (entre 1 et 31).'); return; }
   if (f.type === 'transfer') {
-    if (!f.account) { alert('Choisis le compte source du virement (menu « Compte »).'); return; }
-    if (!f.toAccount) { alert('Choisis le compte destinataire du virement.'); return; }
-    if (f.account === f.toAccount) { alert('Le compte source et le compte destinataire doivent être différents.'); return; }
+    if (!f.account) { alert('Choisis le compte « De » du virement (celui qui envoie).'); return; }
+    if (!f.toAccount) { alert('Choisis le compte « Vers » du virement (celui qui reçoit).'); return; }
+    if (f.account === f.toAccount) { alert('Les comptes « De » et « Vers » doivent être différents.'); return; }
     if (!f.label) f.label = 'Virement';
   } else if (!f.label) {
     alert('Merci de renseigner un libellé.');
@@ -4772,11 +4795,11 @@ function quickSavingsTransfer(accId, dir) {
   const short = bank.label.replace(/\s*\(.*\)\s*$/, '');
   openQuickSheet();
   const set = (suffix, val) => { const el = formEl('expense', suffix); if (el) el.value = val; };
-  set('type', dir === 'in' ? 'transfer' : 'transfer-in');
+  set('type', 'transfer');
   try { toggleTransferFields('expense'); } catch (e) { /* ignore */ }
   set('date', localToday());
-  set('account', bank.id);
-  set('to-account', 'sav:' + acc.id);
+  set('account', dir === 'in' ? bank.id : 'sav:' + acc.id);
+  set('to-account', dir === 'in' ? 'sav:' + acc.id : bank.id);
   set('label', dir === 'in' ? `Virement ${short} → ${acc.label}` : `Virement ${acc.label} → ${short}`);
   const amt = formEl('expense', 'amount'); if (amt) { amt.value = ''; try { amt.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
 }
@@ -5883,8 +5906,16 @@ function openQuickSheet() {
   const amt = formEl('expense', 'amount');
   if (amt) { try { amt.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
 }
+function openQuickSheetForAccount(accId) {
+  openQuickSheet();
+  const ty = formEl('expense', 'type'); if (ty && ty.value === 'transfer') ty.value = 'expense';
+  toggleTransferFields('expense');
+  const a = formEl('expense', 'account');
+  if (a && Array.from(a.options).some(o => o.value === accId)) a.value = accId;
+}
 function closeQuickSheet() {
   if (!quickSheetOpen) return;
+  const qt = document.getElementById('qa-title'); if (qt) qt.textContent = 'Nouvelle opération';
   ['form', 'chips'].forEach(k => {
     const h = quickSheetHome[k];
     if (!h) return;
@@ -5899,6 +5930,7 @@ function closeQuickSheet() {
   sheet.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('qa-lock');
   quickSheetOpen = false;
+  if (editingEntry) cancelEditExpense();
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) { /* ignore */ }
 }
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && quickSheetOpen) closeQuickSheet(); });
@@ -7056,7 +7088,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 24; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 25; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
