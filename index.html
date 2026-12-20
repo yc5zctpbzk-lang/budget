@@ -1775,7 +1775,7 @@ function loadHistory() {
 
 function saveHistory() {
   scheduleModifiedCheck();
-  try { setTimeout(() => { const b = document.getElementById('blk-bilan'); if (b && b.open && typeof renderBilan === 'function') renderBilan(); }, 0); } catch (e) { /* ignore */ }
+  try { setTimeout(() => { const b = document.getElementById('blk-bilan'); if (b && b.open && typeof renderBilan === 'function') renderBilan(); if (typeof activePage !== 'undefined' && activePage === 'accueil' && typeof renderHome === 'function') renderHome(); }, 0); } catch (e) { /* ignore */ }
   try {
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
   } catch (e) {
@@ -2757,10 +2757,16 @@ function renderExpenseCategoryOptions() {
   if (!select) return;
   const previousValue = select.value;
   select.innerHTML = '';
-  groups.forEach(group => {
+  // les catégories du bon sens (dépenses pour une dépense, recettes pour une recette) viennent en premier
+  const tEl = document.getElementById('expense-type');
+  const kind = tEl && tEl.value === 'income' ? 'income' : 'expense';
+  select.dataset.kind = kind;
+  const isPrimary = (g) => (g.type === 'income') === (kind === 'income');
+  const ordered = groups.filter(isPrimary).concat(groups.filter(g => !isPrimary(g)));
+  ordered.forEach(group => {
     if (group.items.length === 0) return;
     const optgroup = document.createElement('optgroup');
-    optgroup.label = group.title;
+    optgroup.label = isPrimary(group) ? group.title : group.title + ' · (sens inverse, pour compenser)';
     group.items.forEach(item => {
       const opt = document.createElement('option');
       opt.value = item.id;
@@ -2791,6 +2797,12 @@ function renderExpenseCategoryOptions() {
   select.appendChild(specialOptgroup);
   if (previousValue && Array.from(select.options).some(o => o.value === previousValue)) {
     select.value = previousValue;
+  }
+  // sans choix explicite, ne pas laisser « Salaire » présélectionné pour une dépense
+  const cur = items.find(i => i.id === select.value);
+  if (cur && ((cur.type === 'income') !== (kind === 'income')) && !editingEntry && !select.dataset.keepOther) {
+    const first = Array.from(select.options).find(o => o.value && o.value !== '__new__');
+    if (first) select.value = first.value;
   }
   syncPanelCategoryOptions();
   syncRecurringFormOptions();
@@ -3293,7 +3305,13 @@ function toggleTransferFields(prefix) {
   if (swap) swap.style.display = isTransfer ? '' : 'none';
   const cat = formEl(prefix, 'category');
   if (cat) cat.style.display = isTransfer ? 'none' : '';
-  if (prefix === 'expense') { try { renderCatChips(); syncDateQuick(); } catch (e) { /* ignore */ } }
+  if (prefix === 'expense') {
+    try {
+      const kindNow = typeEl.value === 'income' ? 'income' : 'expense';
+      if (typeEl.value !== 'transfer' && cat && cat.dataset.kind !== kindNow) renderExpenseCategoryOptions();
+      renderCatChips(); syncDateQuick();
+    } catch (e) { /* ignore */ }
+  }
 }
 function swapTransferAccounts(prefix) {
   const a = formEl(prefix, 'account'), t = formEl(prefix, 'to-account');
@@ -3757,6 +3775,7 @@ function loadBalancePoints() {
 }
 function saveBalancePoints() {
   scheduleModifiedCheck();
+  try { setTimeout(() => { if (typeof activePage !== 'undefined' && activePage === 'accueil' && typeof renderHome === 'function') renderHome(); }, 0); } catch (e) { /* ignore */ }
   try { localStorage.setItem(BALANCE_POINTS_KEY, JSON.stringify(balancePoints)); } catch (e) { console.warn(e); }
 }
 const MIGRATIONS_KEY = 'budget-migrations-v1';
@@ -6046,7 +6065,7 @@ function renderProjection() {
   </div>
   <label style="font-size:12px; display:block; margin-bottom:8px;">Nom<input type="text" value="${esc(sc.name)}" onchange="projScSet('name', this.value)" style="width:100%; box-sizing:border-box;"></label>
   <div class="bp-row"><label style="font-size:13px; display:flex; gap:6px; align-items:center;"><input type="checkbox" ${sc.rented ? 'checked' : ''} onchange="projScSet('rented', this.checked)" style="width:auto;"> Bien loué</label>
-    ${sc.rented ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;"><label style="font-size:12px;">Loyer mensuel (€)<input type="number" step="1" value="${esc(sc.rent)}" onchange="projScSet('rent', this.value)" style="width:100%; box-sizing:border-box;"></label><label style="font-size:12px;">1er loyer (mois)${nm(sc.rentStart)} onchange="projScSet('rentStart', this.value)" style="width:100%; box-sizing:border-box;"></label></div>` : ''}</div>
+    ${sc.rented && !(Number(sc.rent) > 0) ? '<p style="font-size:12px; color:#b9770e; margin:6px 0 0;">⚠️ Loyer à 0 € : ce scénario est identique à « non loué » tant que tu ne l\'indiques pas.</p>' : ''}${sc.rented ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;"><label style="font-size:12px;">Loyer mensuel (€)<input type="number" step="1" value="${esc(sc.rent)}" onchange="projScSet('rent', this.value)" style="width:100%; box-sizing:border-box;"></label><label style="font-size:12px;">1er loyer (mois)${nm(sc.rentStart)} onchange="projScSet('rentStart', this.value)" style="width:100%; box-sizing:border-box;"></label></div>` : ''}</div>
   <div class="bp-row"><div style="font-size:13px;">Augmentation de salaire</div><div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:6px;"><label style="font-size:12px;">En %<input type="number" step="0.1" value="${esc(sc.raisePct)}" onchange="projScSet('raisePct', this.value)" style="width:100%; box-sizing:border-box;"></label><label style="font-size:12px;">À partir de${nm(sc.raiseFrom)} onchange="projScSet('raiseFrom', this.value)" style="width:100%; box-sizing:border-box;"></label></div></div>
   <div class="bp-row"><div style="font-size:13px;">Changements mensuels <span style="font-size:11px; color:var(--text-secondary);">(ex : fin d'un crédit conso = +150 ; nouvelle charge = −80)</span></div>
     ${sc.extras.map((x, i) => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:3px 0;"><span>${esc(x.label)} · ${x.from ? projMonthLabel(x.from) : 'dès maintenant'} → ${x.to ? projMonthLabel(x.to) : 'sans fin'}</span><span>${x.amount > 0 ? '+' : ''}${fmt(x.amount)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="projDelItem('extras', ${i})">✕</button></span></div>`).join('')}
@@ -6229,7 +6248,7 @@ function bilanData(Y) {
     if (!rows[key]) {
       const it = items.find(i => i.id === cat);
       const g = groups.find(gr => gr.items.some(i => i.id === cat));
-      rows[key] = { key, type: e.type, label: (it && it.label) || e.categoryLabel || (bucketMeta[cat] && bucketMeta[cat].label) || cat, group: e.type === 'income' ? 'Revenus' : (g ? g.title : 'Autres'), m: Array(12).fill(0), ents: Array.from({ length: 12 }, () => []) };
+      rows[key] = { key, type: e.type, label: (it && it.label) || e.categoryLabel || (bucketMeta[cat] && bucketMeta[cat].label) || cat, group: e.type === 'income' ? 'Revenus' : (g && g.type !== 'income' ? g.title : (g ? 'À reclasser (catégorie de recette)' : 'Autres')), m: Array(12).fill(0), ents: Array.from({ length: 12 }, () => []) };
     }
     rows[key].m[m] += amt; rows[key].ents[m].push({ e, k });
     ops.push({ e, k });
@@ -6244,8 +6263,11 @@ function bilanData(Y) {
 }
 function bilanChecks(Y, D) {
   const out = [];
-  const empty = []; for (let i = 0; i < 12; i++) if (!D.incM[i] && !D.expM[i]) empty.push(BIL_MONTHS[i]);
-  out.push([!empty.length, empty.length ? 'Mois sans opération : ' + empty.join(', ') : 'Les 12 mois contiennent des opérations']);
+  const empty = []; const nowY = Number(localToday().slice(0, 4)), nowM = Number(localToday().slice(5, 7)) - 1;
+  let first = -1; for (let i = 0; i < 12; i++) if (D.incM[i] || D.expM[i]) { first = i; break; }
+  const lastM = Y < nowY ? 11 : (Y === nowY ? nowM : -1);
+  if (first >= 0) for (let i = first; i <= lastM; i++) if (!D.incM[i] && !D.expM[i]) empty.push(BIL_MONTHS[i]);
+  out.push([!empty.length, empty.length ? 'Mois sans opération : ' + empty.join(', ') : (first > 0 ? 'Aucun mois vide depuis ' + BIL_MONTHS[first] + ' (historique commencé en ' + BIL_MONTHS[first] + ')' : 'Aucun mois sans opération')]);
   const noAcc = D.ops.filter(o => !o.e.account).length;
   out.push([!noAcc, noAcc ? noAcc + ' opération(s) sans compte précisé' : 'Toutes les opérations ont un compte']);
   const autre = D.ops.filter(o => (o.e.category || 'autre') === 'autre').length;
@@ -6524,7 +6546,7 @@ function renderHome() {
   const covered = need > 0 ? liqBal / need : 0;
   // dépenses par groupe
   const byG = {};
-  entries.filter(e => e.type === 'expense').forEach(e => { const g = groups.find(gr => gr.items.some(i => i.id === e.category)); const k = g ? g.title : 'Autres'; byG[k] = (byG[k] || 0) + e.amount; });
+  entries.filter(e => e.type === 'expense').forEach(e => { const g = groups.find(gr => gr.items.some(i => i.id === e.category)); const k = g && g.type !== 'income' ? g.title : (g ? 'À reclasser' : 'Autres'); byG[k] = (byG[k] || 0) + e.amount; });
   const topG = Object.keys(byG).sort((a, b) => byG[b] - byG[a]).slice(0, 5), maxG = topG.length ? byG[topG[0]] : 1;
   const alerts = homeAlerts();
   const goal = (projData.goals || [])[0];
@@ -8162,7 +8184,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 36; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 38; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
