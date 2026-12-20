@@ -1309,7 +1309,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
-          <li><strong>Bilan et clôture de fin d'année</strong> : page Budget → « Bilan et clôture de fin d'année » : année civile, tableau poste par poste sur 12 mois (touche un montant pour corriger l'opération), 5 graphiques, liste de contrôle, « Enregistrer la clôture » (photo des soldes, de l'épargne et du patrimoine), export Excel et PDF (le PDF passe par l'impression : choisis « Enregistrer en PDF »).</li>
+          <li><strong>Bilan et clôture de fin d'année</strong> : page Budget → « Bilan et clôture de fin d'année » : année civile, tableau poste par poste sur 12 mois (touche un montant pour corriger l'opération), 5 graphiques, liste de contrôle, verrouillage de l'année (🔒 : plus d'ajout, de modification ni de suppression tant qu'elle n'est pas déverrouillée), « Enregistrer la clôture » (photo des soldes, de l'épargne et du patrimoine), export Excel et PDF (le PDF passe par l'impression : choisis « Enregistrer en PDF »).</li>
           <li><strong>Saisie rapide depuis l'écran d'accueil (iPhone)</strong> : l'appli s'ouvre directement sur le formulaire prérempli grâce à un lien du type <code>…/budget/?add=1&amp;amount=12,5&amp;label=Café</code> (options : <code>type</code> = expense, income ou transfer ; <code>account</code> ; <code>to</code> pour un virement ; <code>category</code> ; <code>date</code>). Dans l'app Raccourcis : nouvelle action « Demander une entrée » (type Nombre, « Montant ? »), puis « Ouvrir les URL » avec le lien et le résultat à la suite de <code>amount=</code>, puis « Ajouter à l'écran d'accueil ». Les raccourcis s'ouvrent dans Safari ; si tu utilises l'appli ajoutée à l'écran d'accueil, ses données sont séparées de Safari : connecte la synchronisation dans les deux.</li>
           <li><strong>Projet immobilier</strong> : Patrimoine → « Projet immobilier » (un seul bien) : financement et apport, travaux (payés, devis restants, bouton « payé »), loyer et charges, cash-flow, effort d'épargne, rendements, valeur moins capital restant dû, et échéances (fin du différé, première location, fin de l'engagement).</li>
           <li><strong>Projection</strong> : l'onglet « Projection » simule ton avenir (trésorerie, épargne, patrimoine net) à 12, 24, 36 ou 60 mois, avec des scénarios comparables : bien loué ou non, augmentation de salaire, fin d'un crédit, dépense ponctuelle. Elle lit ton budget mais ne modifie jamais tes pages principales. Elle contient aussi l'épargne de précaution (mois de dépenses couverts), tes objectifs d'épargne (échéance, versement mensuel nécessaire) et le rendement réel de chaque compte (taux − inflation).</li>
@@ -3292,6 +3292,7 @@ function readEntryForm(prefix) {
 }
 
 function startEditExpense(entry, month, prefix) {
+  if (entry && isYearLocked(entry.date)) { showToast('🔒 ' + lockedMsg(entry.date)); return; }
   prefix = prefix || 'expense';
   if (prefix === 'expense') openFold('sub-add');
   if (editingEntry) cancelEditExpense();
@@ -3405,6 +3406,8 @@ function addExpense(prefix) {
     alert('Merci de renseigner un montant valide (> 0).');
     return;
   }
+  if (isYearLocked(f.date)) { alert(lockedMsg(f.date)); return; }
+  if (editingEntry && isYearLocked(editingEntry.date)) { alert(lockedMsg(editingEntry.date)); return; }
 
   // « Virement depuis un compte » : on l'enregistre comme un virement du compte d'origine vers le compte qui reçoit
   if (f.type === 'transfer-in') {
@@ -3846,6 +3849,7 @@ function noteRecurringSkip(entry, month, add) {
   saveRecurring();
 }
 function deleteEntryWithUndo(entry, ctx) {
+  if (entry && isYearLocked(entry.date)) { showToast('🔒 ' + lockedMsg(entry.date)); return; }
   const removed = [];
   if (entry.isTransfer) {
     Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
@@ -4145,6 +4149,7 @@ function makeRecurringFromEntry(entry) {
 function insertOneRecurring(r, period, flags) {
   if (!history[period]) history[period] = [];
   const date = dateForDayInPeriod(period, r.day);
+  if (isYearLocked(date)) return;
   const extra = Object.assign({ recurringId: r.id }, flags || {});
   const savTarget = r.type === 'expense' ? savingsTargetForCategory(r.category) : '';
   if (r.type === 'transfer') {
@@ -6158,6 +6163,22 @@ function handleLaunchParams() {
 
 // ---------- Bilan et clôture de fin d'année (année civile) ----------
 let bilanYear = null, bilanCharts = [];
+function isYearLocked(dateStr) {
+  const y = String(dateStr || '').slice(0, 4);
+  const c = y && taxData && taxData.closures && taxData.closures[y];
+  return !!(c && c.locked);
+}
+function lockedMsg(dateStr) { return 'L\'année ' + String(dateStr).slice(0, 4) + ' est verrouillée (clôture). Déverrouille-la dans Budget → Bilan et clôture pour modifier ses opérations.'; }
+function bilanToggleLock() {
+  const Y = bilanYear, c = taxData.closures[Y];
+  if (c && c.locked) {
+    if (!confirm('Déverrouiller ' + Y + ' ? Tu pourras de nouveau ajouter, modifier et supprimer ses opérations. Pense à mettre à jour la clôture ensuite.')) return;
+    c.locked = false; saveTax(); renderBilan(); showToast(Y + ' déverrouillée.'); return;
+  }
+  if (!confirm('Verrouiller ' + Y + ' ? Plus aucune opération datée de ' + Y + ' ne pourra être ajoutée, modifiée ni supprimée (tu pourras déverrouiller ensuite). ' + (c ? '' : 'La clôture sera enregistrée en même temps.'))) return;
+  if (!c) taxData.closures[Y] = bilanSnapshot(Y, bilanData(Y));
+  taxData.closures[Y].locked = true; saveTax(); renderBilan(); showToast(Y + ' verrouillée 🔒');
+}
 const BIL_MONTHS = ['Janv', 'Févr', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
 function bilanData(Y) {
   const rows = {}, savingsM = Array(12).fill(0), ops = [];
@@ -6215,7 +6236,8 @@ function bilanSaveClosure() {
   const Y = bilanYear, D = bilanData(Y);
   const prev = taxData.closures[Y];
   if (prev && !confirm('Une clôture ' + Y + ' existe (' + fmtDateFr(prev.savedAt) + '). La remplacer par l\'état actuel ?')) return;
-  taxData.closures[Y] = bilanSnapshot(Y, D); saveTax(); renderBilan();
+  const wasLocked = !!(prev && prev.locked);
+  taxData.closures[Y] = bilanSnapshot(Y, D); if (wasLocked) taxData.closures[Y].locked = true; saveTax(); renderBilan();
   showToast('Clôture ' + Y + ' enregistrée.');
 }
 function bilanCell(key, m) {
@@ -6281,7 +6303,7 @@ function renderBilan() {
   h += tbl('Revenus', D.inc, 'var(--accent-good)') + tbl('Dépenses', D.exp, 'var(--accent-bad)');
   h += `<div style="overflow-x:auto; margin-bottom:10px;"><table style="width:100%; font-size:11px; border-collapse:collapse; white-space:nowrap;"><tr style="text-align:right;"><td style="text-align:left; position:sticky; left:0; background:var(--card);">Versé à l'épargne</td>${D.savingsM.map(v => `<td>${v ? Math.round(v).toLocaleString('fr-FR') : ''}</td>`).join('')}<td style="font-weight:700;">${fmt(D.savings)}</td></tr></table></div>`;
   h += `<h3 style="margin:14px 0 6px; font-size:15px;">Liste de clôture</h3>${checks.map(c => `<div style="font-size:13px; padding:3px 0;">${c[0] ? '✅' : '⚠️'} ${esc(c[1])}</div>`).join('')}
-  <div style="margin-top:10px;"><button type="button" class="export-btn" onclick="bilanSaveClosure()" style="background:var(--accent); color:#fff;">📌 ${clo ? 'Mettre à jour la clôture' : 'Enregistrer la clôture'} ${Y}</button></div>`;
+  <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;"><button type="button" class="export-btn" onclick="bilanSaveClosure()" style="background:var(--accent); color:#fff;">📌 ${clo ? 'Mettre à jour la clôture' : 'Enregistrer la clôture'} ${Y}</button><button type="button" class="export-btn" onclick="bilanToggleLock()">${clo && clo.locked ? '🔓 Déverrouiller ' + Y : '🔒 Verrouiller ' + Y}</button></div>${clo && clo.locked ? '<p class="sync-help" style="margin:6px 0 0;">🔒 Année verrouillée : les opérations de ' + Y + ' ne peuvent plus être ajoutées, modifiées ni supprimées.</p>' : ''}`;
   if (clo) h += `<div class="bp-row" style="margin-top:8px; font-size:13px; line-height:1.6;"><strong>Clôture ${Y}</strong> enregistrée le ${esc(fmtDateFr(clo.savedAt))}<br>Revenus ${fmt(clo.income)} · Dépenses ${fmt(clo.expense)} · Épargne versée ${fmt(clo.savings)}<br>${clo.accounts.map(a => esc(a.label) + ' : ' + fmt(a.balance)).join(' · ')}<br>Épargne estimée ${fmt(clo.savingsTotal)}${clo.crd ? ' · Capital restant dû ' + fmt(clo.crd) : ''} · <strong>Patrimoine net ${fmt(clo.netWorth)}</strong></div>`;
   root.innerHTML = h;
   bilanCharts.forEach(c => { try { c.destroy(); } catch (e) { /* ignore */ } }); bilanCharts = [];
@@ -6541,6 +6563,7 @@ function settleGap(accountId, gap, dateStr, after) {
   const label = accountLabelById(accountId);
   if (Math.abs(gap) > BP_SETTLE_CONFIRM &&
       !confirm(`Écart de ${gap > 0 ? '+' : '−'}${fmt2(Math.abs(gap))} sur ${label}.\n\nC'est important : un doublon, un virement mal saisi ou un mauvais compte sont possibles. Solder quand même cet écart ?`)) return;
+  if (isYearLocked(dateStr)) { alert(lockedMsg(dateStr)); return; }
   const period = getPeriodKey(dateStr, cycleStartDay);
   if (!history[period]) history[period] = [];
   const entry = {
@@ -7895,7 +7918,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 32; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 33; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -8154,6 +8177,7 @@ function importCSV(event) {
         const cols = lines[i].split(delimiter);
         const rawDate = normalizeDateStr(cols[idx.date] || '');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) continue;
+        if (isYearLocked(rawDate)) continue;
 
         const rawAmount = (cols[idx.montant] || '0').trim().replace(',', '.');
         const amount = Math.abs(parseFloat(rawAmount));
