@@ -1114,6 +1114,11 @@
   </div>
   </details>
 
+  <details class="blk" id="blk-fiscal">
+    <summary>🧾 Fiscalité et bien (Denormandie)</summary>
+    <div id="fiscal" class="blk-body"><div class="section" id="tax-root"></div></div>
+  </details>
+
   </div>
 
   <div id="page-reglages" class="page">
@@ -1282,6 +1287,7 @@
         <ul>
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
+          <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
           <li><strong>Saisie unique</strong> : une seule fenêtre de saisie pour toutes les opérations. Dans chaque bloc de compte, « Ajouter une opération » (et le ✏️ d'une ligne) ouvre cette fenêtre avec le compte déjà choisi. « Ajouter et continuer » enregistre sans fermer.</li>
           <li><strong>Virement entre comptes</strong> : type « Virement entre comptes » avec « De » (compte qui envoie) et « Vers » (compte qui reçoit) ; le bouton ⇄ les inverse. L'épargne peut être l'un ou l'autre</li>
           <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
@@ -2886,7 +2892,7 @@ function update() {
 
 const PAGE_OF = { mois: 'mois', budget: 'budget', patrimoine: 'patrimoine', reglages: 'reglages', aide: 'aide',
   historique: 'mois', prevu: 'mois', simulation: 'budget', graphiques: 'budget',
-  epargne: 'patrimoine', credit: 'patrimoine', recapitulatif: 'patrimoine', tutoriel: 'aide' };
+  epargne: 'patrimoine', credit: 'patrimoine', fiscal: 'patrimoine', recapitulatif: 'patrimoine', tutoriel: 'aide' };
 
 const PAGE_TITLES = { mois: 'Mon mois', budget: 'Mon budget', patrimoine: 'Mon patrimoine', reglages: 'Réglages', aide: 'Aide' };
 function applyActivePage(page) {
@@ -2905,6 +2911,7 @@ const BLOCK_RENDER = {
   'blk-graphiques': () => updateCharts(),
   'blk-annuel': () => renderAnnual(),
   'blk-credit': () => renderMortgage(),
+  'blk-fiscal': () => renderTax(),
   'blk-epargne': () => { renderSavingsContributions(); renderSavingsForm(); renderSavingsList(); renderSavingsTotal(); renderSavingsChart(); renderInterest(); },
   'blk-recapitulatif': () => { renderCheckingAccountsManager(); renderAccountsDashboard(); renderAccountBreakdown(); renderReconTable(); }
 };
@@ -2912,7 +2919,7 @@ const BLOCK_RENDER = {
 function renderPage(page) {
   if (page === 'mois') { renderMonthLabel(); renderExpenseList(); renderPayPlan(); renderPlanVsActual(); }
   if (page === 'budget') { updateCharts(); renderAnnual(); }
-  if (page === 'patrimoine') { ['blk-epargne', 'blk-credit', 'blk-recapitulatif'].forEach(k => BLOCK_RENDER[k]()); renderNetWorth(); }
+  if (page === 'patrimoine') { ['blk-epargne', 'blk-credit', 'blk-fiscal', 'blk-recapitulatif'].forEach(k => BLOCK_RENDER[k]()); renderNetWorth(); }
   if (page === 'reglages') { if (typeof renderSyncUI === 'function') renderSyncUI(); renderRestorePoints(); }
 }
 
@@ -5469,10 +5476,12 @@ function openNewCategory(select) {
   const box = ov.firstChild;
   box.innerHTML = `<h3>➕ Nouvelle catégorie</h3>
     <p class="bp-help">Elle sera ajoutée à ton <strong>Budget</strong> (page Budget) et utilisée pour cette opération.</p>
+    <p style="margin:0 0 10px;"><button type="button" class="export-btn" onclick="openCatalog()">📚 Choisir dans la liste standard</button></p>
     <div class="bp-row"><label style="font-size:12px;">Nom</label><input type="text" id="nc-name" autocomplete="off" placeholder="ex : Animaux"></div>
     <div class="bp-row"><label style="font-size:12px;">Groupe du Budget</label>
       <select id="nc-group"><option value="">Choisir un groupe…</option>${gs.map(g => `<option value="${esc(g.title)}">${esc(g.title)}</option>`).join('')}</select></div>
     <div class="bp-row"><label style="font-size:12px;">Montant mensuel prévu (facultatif)</label><input type="number" id="nc-planned" step="1" min="0" placeholder="0"></div>
+    <div class="bp-row"><label style="font-size:12px;">Repère fiscal (facultatif)</label><select id="nc-fiscal">${fiscalOptionsHtml('')}</select></div>
     <p class="sync-help" id="nc-err" style="color:var(--accent-bad); margin:0;"></p>
     <div class="bp-actions">
       <button type="button" class="export-btn" onclick="cancelNewCategory()">Annuler</button>
@@ -5504,6 +5513,7 @@ function confirmNewCategory() {
   if (!group) { err.textContent = 'Groupe introuvable.'; return; }
   addItemToGroup(group, name);
   const item = group.items[group.items.length - 1];
+  const fz = (document.getElementById('nc-fiscal') || {}).value; if (fz) { item.fiscal = fz; saveGroups(); }
   if (!isNaN(planned) && planned > 0) {
     item.value = planned;
     if (planned > item.max) item.max = Math.ceil(planned * 1.5);
@@ -5522,6 +5532,235 @@ document.addEventListener('change', (e) => {
   if (!t || t.tagName !== 'SELECT' || !/-category$/.test(t.id || '') || t.id === 'rec-category') return;
   if (t.value === '__new__') openNewCategory(t); else t.dataset.last = t.value;
 });
+
+
+// ---------- catalogue de catégories standard + fiscalité ----------
+const TAX_KEY = 'budget-tax-v1';
+const FISCAL_TAGS = {
+  pension:        { label: 'Pension alimentaire versée', kind: 'ded', note: 'Déduction du revenu global (selon le bénéficiaire : enfant mineur ou majeur, ex-conjoint, ascendant). Vérifie la case sur la notice.' },
+  don:            { label: 'Dons aux associations', kind: 'red', note: 'Réduction d\'impôt (reçu fiscal à conserver).' },
+  emploi:         { label: 'Emploi à domicile / garde d\'enfants', kind: 'red', note: 'Crédit ou réduction d\'impôt (attestation à conserver).' },
+  fonc_loyer:     { label: 'Loyers perçus (revenus fonciers)', kind: 'inc', note: 'Revenus fonciers, location nue.' },
+  fonc_taxe:      { label: 'Taxe foncière', kind: 'fch', note: 'Charge déductible des revenus fonciers (hors taxes d\'enlèvement des ordures ménagères récupérées sur le locataire).' },
+  fonc_assur:     { label: 'Assurance propriétaire (PNO, loyers impayés)', kind: 'fch', note: 'Charge déductible.' },
+  fonc_copro:     { label: 'Charges de copropriété non récupérables', kind: 'fch', note: 'Charge déductible (hors part récupérable sur le locataire).' },
+  fonc_gestion:   { label: 'Frais de gestion, comptable, agence', kind: 'fch', note: 'Charge déductible (forfait de gestion ou frais réels).' },
+  fonc_entretien: { label: 'Travaux d\'entretien et de réparation', kind: 'fch', note: 'Déductibles, sauf s\'ils servent déjà à la réduction Denormandie (pas de double avantage).' },
+  deno_acq:       { label: 'Denormandie : acquisition et frais', kind: 'den', note: 'Suivi dans le bloc Denormandie.' },
+  deno_travaux:   { label: 'Denormandie : travaux', kind: 'den', note: 'Suivi dans le bloc Denormandie.' }
+};
+const DEFAULT_FISCAL_BY_ID = { pension: 'pension', loyer: 'fonc_loyer', taxeFonciere: 'fonc_taxe' };
+function fiscalOf(item) {
+  if (!item) return '';
+  if (item.fiscal === 'none') return '';
+  if (item.fiscal && FISCAL_TAGS[item.fiscal]) return item.fiscal;
+  return DEFAULT_FISCAL_BY_ID[item.id] || '';
+}
+function fiscalOptionsHtml(sel) {
+  return '<option value="">Aucun</option>' + Object.keys(FISCAL_TAGS).map(k => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(FISCAL_TAGS[k].label)}</option>`).join('');
+}
+
+// [thème (= groupe du Budget), type, bucket, [[libellé, repère fiscal?], ...]]
+const STD_CATALOG = [
+  ['Revenus', 'income', '', [['Salaire'], ['Prime / 13e mois'], ['Loyers perçus', 'fonc_loyer'], ['Allocations (CAF…)'], ['Remboursement santé'], ['Remboursement impôts'], ['Revenus d\'épargne (intérêts)'], ['Autres revenus']]],
+  ['Logement', 'expense', 'logement', [['Loyer'], ['Crédit immobilier'], ['Taxe foncière', 'fonc_taxe'], ['Charges de copropriété', 'fonc_copro'], ['Assurance habitation'], ['Assurance propriétaire (PNO)', 'fonc_assur'], ['Eau'], ['Électricité'], ['Gaz'], ['Entretien et réparations', 'fonc_entretien'], ['Travaux', 'deno_travaux'], ['Ameublement et équipement']]],
+  ['Assurances et abonnements', 'expense', 'fixes', [['Internet'], ['Téléphone mobile'], ['Streaming vidéo'], ['Musique'], ['Presse et livres'], ['Salle de sport'], ['Logiciels et cloud'], ['Frais bancaires'], ['Mutuelle']]],
+  ['Vie quotidienne', 'expense', 'courses', [['Courses alimentaires'], ['Restaurants et cafés'], ['Vêtements'], ['Coiffure et soins'], ['Cadeaux'], ['Animaux']]],
+  ['Transport', 'expense', 'autre', [['Carburant'], ['Transports en commun'], ['Péages et parkings'], ['Assurance auto'], ['Entretien auto'], ['Taxi / VTC'], ['Train et avion']]],
+  ['Santé', 'expense', 'sante', [['Médecin et spécialistes'], ['Pharmacie'], ['Dentiste'], ['Optique'], ['Mutuelle santé']]],
+  ['Famille', 'expense', 'autre', [['Pension alimentaire', 'pension'], ['Garde d\'enfants', 'emploi'], ['Scolarité et cantine'], ['Activités des enfants'], ['Emploi à domicile', 'emploi']]],
+  ['Loisirs', 'expense', 'autre', [['Sorties et culture'], ['Vacances'], ['Hobbies'], ['Jeux vidéo']]],
+  ['Impôts et frais', 'expense', 'autre', [['Impôt sur le revenu'], ['Taxe d\'habitation'], ['Dons', 'don'], ['Frais de gestion locative', 'fonc_gestion'], ['Frais de notaire et d\'acquisition', 'deno_acq'], ['Comptable']]]
+];
+function openCatalog() {
+  const ov = document.getElementById('nc-overlay');
+  if (!ov) return;
+  const typeEl = ov._select ? formEl((ov._select.id || '').replace(/-category$/, ''), 'type') : null;
+  const kind = typeEl && typeEl.value === 'income' ? 'income' : 'expense';
+  const norm = (x) => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const have = new Set(items.map(it => norm(it.label)));
+  let h = `<h3>📚 Liste standard</h3><p class="bp-help">Coche les postes à ajouter à ton Budget (à 0 € prévu, tu fixes le montant ensuite). Tu pourras les renommer, les modifier ou les supprimer.</p>`;
+  STD_CATALOG.filter(t => t[1] === kind).forEach((t, ti) => {
+    h += `<details class="sub" style="margin-bottom:6px;"><summary style="cursor:pointer; font-weight:600; font-size:13px;">${esc(t[0])}</summary><div style="padding:6px 4px;">`;
+    t[3].forEach((it, ii) => {
+      const exists = have.has(norm(it[0]));
+      h += `<label style="display:flex; gap:8px; align-items:center; font-size:13px; margin:4px 0;${exists ? 'opacity:.5;' : ''}"><input type="checkbox" data-t="${ti}" data-i="${ii}" ${exists ? 'disabled' : ''} style="width:auto;"> ${esc(it[0])}${it[1] ? ' <span style="font-size:11px; color:var(--text-secondary);">🧾</span>' : ''}${exists ? ' <span style="font-size:11px;">(déjà dans ton budget)</span>' : ''}</label>`;
+    });
+    h += '</div></details>';
+  });
+  h += `<div class="bp-actions"><button type="button" class="export-btn" id="cat-back">Retour</button><button type="button" class="export-btn" id="cat-add" style="background:var(--accent); color:#fff;">Ajouter la sélection</button></div>`;
+  ov.firstChild.innerHTML = h;
+  ov.firstChild.querySelector('#cat-back').onclick = () => openNewCategory(ov._select);
+  ov.firstChild.querySelector('#cat-add').onclick = () => addCatalogSelection(kind);
+}
+function addCatalogSelection(kind) {
+  const ov = document.getElementById('nc-overlay');
+  const boxes = Array.from(ov.firstChild.querySelectorAll('input[type=checkbox]:checked'));
+  const list = STD_CATALOG.filter(t => t[1] === kind);
+  let first = null, n = 0;
+  boxes.forEach(b => {
+    const t = list[Number(b.dataset.t)], it = t && t[3][Number(b.dataset.i)];
+    if (!it) return;
+    let g = groups.find(x => x.title === t[0] && (kind === 'income' ? x.type === 'income' : x.type !== 'income'));
+    if (!g) { g = { title: t[0], type: kind, bucket: t[2] || undefined, items: [] }; if (kind === 'income') delete g.bucket; groups.push(g); }
+    const item = { id: generateItemId(it[0]), label: it[0], value: 0, min: 0, max: kind === 'income' ? 5000 : 2000, step: 1, type: g.type, account: '' };
+    if (g.type !== 'income') item.bucket = (g.bucket && g.bucket !== 'autre') ? g.bucket : (t[2] || g.bucket || 'autre');
+    if (it[1]) item.fiscal = it[1];
+    g.items.push(item); recomputeItems(); if (!first) first = item; n++;
+  });
+  if (!n) { const e = ov.firstChild.querySelector('.bp-help'); if (e) e.textContent = 'Coche au moins un poste.'; return; }
+  saveGroups();
+  const state = {}; items.forEach(it => { state[it.id] = it.value; }); saveState(state);
+  renderControls(); update(); renderExpenseCategoryOptions();
+  const sel = ov._select; if (sel && first) { sel.value = first.id; sel.dataset.last = first.id; }
+  ov.classList.remove('show');
+  showToast(n + ' poste' + (n > 1 ? 's ajoutés' : ' ajouté') + ' au Budget.');
+}
+
+function defaultTax() { return { deno: { purchaseDate: '', price: '', fees: '', surface: '', years: 9, rentStart: '', works: [] } }; }
+function normalizeTax(t) {
+  const d = defaultTax();
+  if (!t || typeof t !== 'object') return d;
+  const o = Object.assign({}, d.deno, t.deno || {});
+  o.works = Array.isArray(o.works) ? o.works.filter(w => w && typeof w === 'object') : [];
+  o.years = [6, 9, 12].includes(Number(o.years)) ? Number(o.years) : 9;
+  return { deno: o };
+}
+let taxData = defaultTax();
+let taxYear = null;
+(function () { try { const raw = localStorage.getItem(TAX_KEY); if (raw) taxData = normalizeTax(JSON.parse(raw)); } catch (e) { /* ignore */ } })();
+function saveTax() { scheduleModifiedCheck(); try { localStorage.setItem(TAX_KEY, JSON.stringify(taxData)); } catch (e) { console.warn(e); } }
+
+function taxLines(Y) {
+  const out = [];
+  Object.keys(history).forEach(k => (history[k] || []).forEach(e => {
+    if (!e || isAdj(e) || !e.date || e.date.slice(0, 4) !== String(Y)) return;
+    if (e.isTransfer) {
+      if (e.savingsAccount === 'prefon' && e.type === 'expense') out.push({ tag: 'per', e });
+      return;
+    }
+    const it = items.find(i => i.id === e.category);
+    const tag = fiscalOf(it);
+    if (tag) out.push({ tag, e });
+  }));
+  return out.sort((a, b) => a.e.date.localeCompare(b.e.date));
+}
+const TAX_PER = { label: 'Versements Préfon / épargne retraite', kind: 'ded', note: 'Cotisations versées sur ton compte Préfon (virements vers l\'épargne). Déductibles du revenu dans la limite de ton plafond : à vérifier sur ton avis d\'impôt.' };
+function tagInfo(t) { return t === 'per' ? TAX_PER : FISCAL_TAGS[t]; }
+function loanYearTotals(Y) {
+  try {
+    const am = buildAmortization(mortgage);
+    const rows = (am && am.rows || []).filter(r => r.date && r.date.slice(0, 4) === String(Y));
+    return { interest: rows.reduce((a, r) => a + (r.interest || 0), 0), insurance: rows.reduce((a, r) => a + (r.insurance || 0), 0), n: rows.length };
+  } catch (e) { return { interest: 0, insurance: 0, n: 0 }; }
+}
+function denoCalc() {
+  const d = taxData.deno;
+  const price = Number(d.price) || 0, fees = Number(d.fees) || 0, surface = Number(d.surface) || 0;
+  const works = d.works.reduce((a, w) => a + (Number(w.amount) || 0), 0);
+  const total = price + fees + works;
+  const pct = total > 0 ? works / total : 0;
+  const cap = surface > 0 ? Math.min(300000, 5500 * surface) : 300000;
+  const base = Math.min(total, cap);
+  const rate = d.years === 6 ? 0.12 : d.years === 12 ? 0.21 : 0.18;
+  const red = base * rate;
+  const nonRge = d.works.filter(w => !w.rge).reduce((a, w) => a + (Number(w.amount) || 0), 0);
+  return { price, fees, works, total, pct, cap, base, rate, red, perYear: red / d.years, nonRge };
+}
+function renderTax() {
+  const root = document.getElementById('tax-root');
+  if (!root) return;
+  const thisY = Number(localToday().slice(0, 4));
+  if (!taxYear) taxYear = thisY;
+  const years = new Set([thisY, thisY - 1, taxYear]);
+  Object.keys(history).forEach(k => (history[k] || []).forEach(e => { if (e && e.date) years.add(Number(e.date.slice(0, 4))); }));
+  const yl = Array.from(years).filter(y => y > 2000).sort((a, b) => b - a);
+  const lines = taxLines(taxYear);
+  const byTag = {};
+  lines.forEach(l => { (byTag[l.tag] = byTag[l.tag] || []).push(l.e); });
+  const sum = (t) => (byTag[t] || []).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+  let h = `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;"><label style="font-size:13px;">Année civile <select id="tax-year" onchange="taxYear=Number(this.value); renderTax();">${yl.map(y => `<option value="${y}"${y === taxYear ? ' selected' : ''}>${y}</option>`).join('')}</select></label><button type="button" class="export-btn" onclick="exportTaxCsv()">⬇️ Exporter (CSV)</button></div>
+  <p style="font-size:12px; color:var(--text-secondary); margin:0 0 10px;">Les opérations dont la catégorie porte un repère fiscal sont regroupées ici par année civile. Ce sont des aides au calcul : vérifie avec la notice de la déclaration ou un professionnel.</p>`;
+  const tags = Object.keys(byTag).sort();
+  if (!tags.length) h += '<p style="font-size:13px;">Aucune opération repérée pour ' + taxYear + '.</p>';
+  tags.forEach(t => {
+    const inf = tagInfo(t) || { label: t, note: '' };
+    h += `<details style="margin-bottom:6px; border:1px solid var(--border); border-radius:10px; padding:8px 10px;"><summary style="cursor:pointer; font-size:13px; font-weight:600;">${esc(inf.label)} — ${fmt2(sum(t))} <span style="font-weight:400; color:var(--text-secondary);">(${byTag[t].length} opération${byTag[t].length > 1 ? 's' : ''})</span></summary><p style="font-size:11px; color:var(--text-secondary); margin:6px 0;">${esc(inf.note || '')}</p>${byTag[t].map(e => `<div style="font-size:12px; display:flex; justify-content:space-between; gap:8px; padding:2px 0;"><span>${esc(e.date)} · ${esc(e.label || '')}</span><span>${fmt2(Number(e.amount) || 0)}</span></div>`).join('')}</details>`;
+  });
+  // revenus fonciers
+  const loan = loanYearTotals(taxYear);
+  const loyers = sum('fonc_loyer');
+  const ch = ['fonc_taxe', 'fonc_assur', 'fonc_copro', 'fonc_gestion', 'fonc_entretien'].reduce((a, t) => a + sum(t), 0);
+  const res = loyers - ch - loan.interest - loan.insurance;
+  h += `<h3 style="margin:16px 0 6px; font-size:15px;">🏠 Revenus fonciers ${taxYear} (location nue, régime réel)</h3>
+  <div style="font-size:13px; line-height:1.7;">Loyers perçus : <strong>${fmt2(loyers)}</strong><br>Charges saisies (taxe foncière, assurance, copropriété, gestion, entretien) : <strong>− ${fmt2(ch)}</strong><br>Intérêts du prêt (d'après ton crédit immobilier) : <strong>− ${fmt2(loan.interest)}</strong><br>Assurance emprunteur : <strong>− ${fmt2(loan.insurance)}</strong><br>Résultat foncier estimé : <strong style="color:${res < 0 ? 'var(--accent-bad)' : 'inherit'}">${fmt2(res)}</strong>${res < 0 ? ' <span style="font-size:11px;">(déficit : une partie s\'impute sur le revenu global, le reste est reportable — à vérifier sur la notice)</span>' : ''}</div>
+  <p style="font-size:11px; color:var(--text-secondary); margin:6px 0 0;">Intérêts et assurance du prêt ne sont déductibles qu'à partir de la mise en location. Les travaux qui servent à la réduction Denormandie ne se déduisent pas en plus des revenus fonciers.</p>`;
+  // denormandie
+  const d = taxData.deno, c = denoCalc();
+  const inp = (k, label, type, extra) => `<label style="font-size:12px; display:block;">${label}<input type="${type}" ${extra || ''} value="${esc(d[k] === undefined ? '' : d[k])}" onchange="setDeno('${k}', this.value)" style="width:100%; box-sizing:border-box;"></label>`;
+  h += `<h3 style="margin:18px 0 6px; font-size:15px;">🏚️ Denormandie : suivi de l'opération</h3>
+  <p style="font-size:12px; color:var(--text-secondary); margin:0 0 8px;">Réduction d'impôt pour un logement ancien avec travaux : les travaux doivent représenter au moins 25 % du coût total, réalisés par une entreprise RGE, avec un engagement de location de 6, 9 ou 12 ans. Plafond de 300 000 € et 5 500 €/m². Les montants restent dans ton appli (jamais dans le code public).</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+    ${inp('purchaseDate', 'Date d\'achat', 'date')}${inp('price', 'Prix d\'acquisition (€)', 'number', 'step="0.01" min="0"')}
+    ${inp('fees', 'Frais d\'acquisition (notaire…) (€)', 'number', 'step="0.01" min="0"')}${inp('surface', 'Surface (m²)', 'number', 'step="0.1" min="0"')}
+    <label style="font-size:12px; display:block;">Engagement de location<select onchange="setDeno('years', this.value)" style="width:100%;">${[6, 9, 12].map(y => `<option value="${y}"${d.years === y ? ' selected' : ''}>${y} ans (${y === 6 ? 12 : y === 9 ? 18 : 21} %)</option>`).join('')}</select></label>${inp('rentStart', 'Date de 1re mise en location', 'date')}
+  </div>
+  <h4 style="margin:12px 0 4px; font-size:13px;">Travaux payés</h4>`;
+  if (!d.works.length) h += '<p style="font-size:12px; margin:0 0 6px;">Aucune facture saisie.</p>';
+  d.works.forEach((w, i) => {
+    h += `<div style="display:flex; gap:8px; justify-content:space-between; align-items:center; font-size:12px; border-bottom:1px solid var(--border); padding:4px 0;"><span>${esc(w.date || '')} · ${esc(w.label || '')}${w.vendor ? ' (' + esc(w.vendor) + ')' : ''}${w.rge ? ' · RGE' : ' · <span style="color:#b9770e;">non RGE</span>'}</span><span>${fmt2(Number(w.amount) || 0)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="deleteDenoWork(${i})" title="Supprimer">✕</button></span></div>`;
+  });
+  h += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px;">
+    <input type="date" id="dw-date" value="${localToday()}"><input type="number" id="dw-amount" step="0.01" min="0" placeholder="Montant TTC (€)">
+    <input type="text" id="dw-label" placeholder="Objet (ex : électricité)"><input type="text" id="dw-vendor" placeholder="Entreprise">
+    <label style="font-size:12px; display:flex; align-items:center; gap:6px;"><input type="checkbox" id="dw-rge" checked style="width:auto;"> Entreprise RGE</label><button type="button" class="export-btn" onclick="addDenoWork()" style="background:var(--accent); color:#fff;">➕ Ajouter la facture</button>
+  </div>
+  <div style="margin-top:12px; font-size:13px; line-height:1.7;">Coût total de l'opération : <strong>${fmt2(c.total)}</strong> (achat ${fmt2(c.price)} + frais ${fmt2(c.fees)} + travaux ${fmt2(c.works)})<br>Part des travaux : <strong style="color:${c.pct >= 0.25 ? 'var(--accent-good, #2e9e5b)' : 'var(--accent-bad)'}">${(c.pct * 100).toFixed(1).replace('.', ',')} %</strong> ${c.total ? (c.pct >= 0.25 ? '✓ seuil de 25 % atteint' : '✗ seuil de 25 % non atteint (il manque ' + fmt2(Math.max(0, (0.25 * c.total - c.works) / 0.75)) + ' de travaux environ)') : ''}
+  ${c.nonRge > 0 ? '<br><span style="color:#b9770e;">⚠️ ' + fmt2(c.nonRge) + ' de travaux ne sont pas marqués RGE : à vérifier.</span>' : ''}
+  <br>Base retenue : <strong>${fmt2(c.base)}</strong> (plafond ${fmt2(c.cap)}) × ${(c.rate * 100)} % = réduction estimée <strong>${fmt2(c.red)}</strong>, soit <strong>${fmt2(c.perYear)}</strong> par an pendant ${d.years} ans${d.rentStart ? ' à partir de ' + esc(d.rentStart.slice(0, 4)) : ''}.</div>
+  <p style="font-size:11px; color:var(--text-secondary);">Estimation : à confirmer avec la notice de la déclaration (réduction soumise au plafonnement global des niches fiscales). Pense à garder les factures et attestations.</p>`;
+  // categories
+  h += `<details style="margin-top:16px;"><summary style="cursor:pointer; font-weight:600; font-size:13px;">Repère fiscal de mes catégories</summary><div style="margin-top:6px;">${items.map(it => `<label style="display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:12px; margin:4px 0;"><span>${esc(it.label)}</span><select onchange="setItemFiscal('${esc(it.id)}', this.value)" style="max-width:55%;">${fiscalOptionsHtml(fiscalOf(it))}</select></label>`).join('')}</div></details>`;
+  root.innerHTML = h;
+}
+function setItemFiscal(id, v) { const it = items.find(i => i.id === id); if (!it) return; it.fiscal = v || 'none'; saveGroups(); renderTax(); }
+function setDeno(k, v) {
+  const d = taxData.deno;
+  d[k] = (k === 'years') ? Number(v) : v;
+  saveTax(); renderTax();
+}
+function addDenoWork() {
+  const g = (id) => document.getElementById(id);
+  const amount = parseFloat(g('dw-amount').value);
+  if (isNaN(amount) || amount <= 0) { alert('Indique le montant de la facture.'); return; }
+  taxData.deno.works.push({ date: g('dw-date').value || localToday(), label: g('dw-label').value.trim(), vendor: g('dw-vendor').value.trim(), amount, rge: g('dw-rge').checked });
+  taxData.deno.works.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  saveTax(); renderTax();
+  showToast('Facture ajoutée.');
+}
+function deleteDenoWork(i) {
+  const w = taxData.deno.works[i]; if (!w) return;
+  taxData.deno.works.splice(i, 1); saveTax(); renderTax();
+  showToast('Facture supprimée', 'Annuler', () => { taxData.deno.works.splice(i, 0, w); saveTax(); renderTax(); hideToast(); });
+}
+function exportTaxCsv() {
+  const Y = taxYear || Number(localToday().slice(0, 4));
+  const q = (x) => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+  const rows = [['Date', 'Libellé', 'Repère fiscal', 'Compte', 'Montant']];
+  taxLines(Y).forEach(l => rows.push([l.e.date, l.e.label || '', (tagInfo(l.tag) || {}).label || l.tag, l.e.accountLabel || l.e.account || '', String(Number(l.e.amount) || 0).replace('.', ',')]));
+  const c = denoCalc(), d = taxData.deno;
+  rows.push([]); rows.push(['Denormandie']);
+  rows.push(['Coût total', '', '', '', String(c.total.toFixed(2)).replace('.', ',')]);
+  rows.push(['Travaux', '', '', '', String(c.works.toFixed(2)).replace('.', ',')]);
+  rows.push(['Part des travaux (%)', '', '', '', (c.pct * 100).toFixed(1).replace('.', ',')]);
+  rows.push(['Engagement (ans)', '', '', '', d.years]);
+  rows.push(['Réduction estimée par an', '', '', '', c.perYear.toFixed(2).replace('.', ',')]);
+  d.works.forEach(w => rows.push([w.date, w.label || '', 'Travaux' + (w.rge ? ' RGE' : ''), w.vendor || '', String(Number(w.amount) || 0).replace('.', ',')]));
+  const csv = '\uFEFF' + rows.map(r => r.map(q).join(';')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'fiscalite-' + Y + '.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
 
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -7088,7 +7327,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 25; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 26; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -7685,6 +7924,8 @@ function applyRestoredData(restored) {
   recurring = get(RECURRING_KEY) || [];
   reconciliations = get(RECONCILIATION_KEY) || {};
   balancePoints = get(BALANCE_POINTS_KEY) || {};
+  taxData = normalizeTax(get(TAX_KEY));
+  try { localStorage.setItem(TAX_KEY, JSON.stringify(taxData)); } catch (e) { /* ignore */ }
   mortgage = normalizeMortgage(get(MORTGAGE_KEY));
   if (restored[MIGRATIONS_KEY] !== undefined) {
     try { localStorage.setItem(MIGRATIONS_KEY, restored[MIGRATIONS_KEY]); } catch (e) { /* ignore */ }
@@ -7868,6 +8109,7 @@ function clearAllData() {
   localStorage.removeItem(RECONCILIATION_KEY);
   localStorage.removeItem(BALANCE_POINTS_KEY);
   balancePoints = {};
+  localStorage.removeItem(TAX_KEY); taxData = defaultTax();
   localStorage.removeItem(MIGRATIONS_KEY);
   localStorage.removeItem(ENTRY_DEFAULTS_KEY);
   localStorage.removeItem(LAST_EXPORT_KEY);
@@ -7924,7 +8166,7 @@ const SYNC_META_KEY = 'budget-sync-v1';
 const FIREBASE_VER = '12.11.0';
 const SYNC_DATA_KEYS = [GROUPS_STORAGE_KEY, STORAGE_KEY, HISTORY_STORAGE_KEY, OPENING_BALANCE_KEY, SETTINGS_KEY,
   SAVINGS_STORAGE_KEY, ACCOUNTS_STORAGE_KEY, CHECKING_ACCOUNTS_KEY, ACCOUNT_OPENING_KEY, RECURRING_KEY,
-  MORTGAGE_KEY, RECONCILIATION_KEY, BALANCE_POINTS_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
+  MORTGAGE_KEY, RECONCILIATION_KEY, BALANCE_POINTS_KEY, TAX_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
 const SYNC_PBKDF2_ITER = 210000;
 const SYNC_MAX_BYTES = 900000;
 
@@ -8001,6 +8243,7 @@ function buildSyncPayload() {
   p[MORTGAGE_KEY] = JSON.stringify(mortgage);
   p[RECONCILIATION_KEY] = JSON.stringify(reconciliations);
   p[BALANCE_POINTS_KEY] = JSON.stringify(balancePoints);
+  p[TAX_KEY] = JSON.stringify(taxData);
   p[MIGRATIONS_KEY] = migRaw || '{}';
   if (lastModified) p[LAST_MODIFIED_KEY] = lastModified;
   return p;
