@@ -1223,6 +1223,13 @@
       </div>
     </div>
 
+    <div class="data-group" id="audit-section">
+      <p class="data-group-title">🔍 Vérifier mes données</p>
+      <p class="sync-help" style="margin:0 0 8px;">Contrôle la cohérence de tes opérations, virements, comptes et soldes. Rien n'est modifié : l'appli te liste seulement ce qui mérite un coup d'œil.</p>
+      <div class="data-actions"><button type="button" class="export-btn" onclick="runAudit()">🔍 Lancer la vérification</button></div>
+      <div id="audit-result" style="margin-top:8px;"></div>
+    </div>
+
     <div class="data-group" id="files-section">
       <p class="data-group-title">💾 Exporter / importer un fichier</p>
       <div id="backup-reminder-banner" class="backup-note"></div>
@@ -1309,6 +1316,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
+          <li><strong>Vérifier mes données</strong> : Réglages → « Vérifier mes données » contrôle la cohérence (montants, dates, virements à une seule jambe, comptes inconnus, doublons, récurrentes) et affiche tous tes comptes courants et d'épargne au même endroit avec leur solde du jour. Rien n'est modifié.</li>
           <li><strong>Bilan et clôture de fin d'année</strong> : page Budget → « Bilan et clôture de fin d'année » : année civile, tableau poste par poste sur 12 mois (touche un montant pour corriger l'opération), 5 graphiques, liste de contrôle, verrouillage de l'année (🔒 : plus d'ajout, de modification ni de suppression tant qu'elle n'est pas déverrouillée), « Enregistrer la clôture » (photo des soldes, de l'épargne et du patrimoine), export Excel et PDF (le PDF passe par l'impression : choisis « Enregistrer en PDF »).</li>
           <li><strong>Saisie rapide depuis l'écran d'accueil (iPhone)</strong> : l'appli s'ouvre directement sur le formulaire prérempli grâce à un lien du type <code>…/budget/?add=1&amp;amount=12,5&amp;label=Café</code> (options : <code>type</code> = expense, income ou transfer ; <code>account</code> ; <code>to</code> pour un virement ; <code>category</code> ; <code>date</code>). Dans l'app Raccourcis : nouvelle action « Demander une entrée » (type Nombre, « Montant ? »), puis « Ouvrir les URL » avec le lien et le résultat à la suite de <code>amount=</code>, puis « Ajouter à l'écran d'accueil ». Les raccourcis s'ouvrent dans Safari ; si tu utilises l'appli ajoutée à l'écran d'accueil, ses données sont séparées de Safari : connecte la synchronisation dans les deux.</li>
           <li><strong>Projet immobilier</strong> : Patrimoine → « Projet immobilier » (un seul bien) : financement et apport, travaux (payés, devis restants, bouton « payé »), loyer et charges, cash-flow, effort d'épargne, rendements, valeur moins capital restant dû, et échéances (fin du différé, première location, fin de l'engagement).</li>
@@ -6352,6 +6360,85 @@ function bilanExportPdf() {
   window.addEventListener('afterprint', done);
   try { window.print(); } catch (e) { done(); alert('Impression indisponible.'); }
 }
+
+// ---------- comptes unifiés (lecture) et vérification des données ----------
+// Vue commune des comptes courants et d'épargne, sans changer la façon dont ils sont enregistrés.
+function allAccounts() {
+  return checkingAccounts.map(a => ({ id: a.id, label: a.label, kind: 'checking', bank: a.bank || '' }))
+    .concat(savingsAccounts.map(a => ({ id: a.id, label: a.label, kind: 'savings', bank: a.bank || '' })));
+}
+function accountBalanceToday(acc) {
+  const today = localToday();
+  try { return acc.kind === 'savings' ? balanceAt(acc.id, today) : accountBalanceAt(acc.id, today); } catch (e) { return 0; }
+}
+function auditData() {
+  const out = [];
+  const add = (level, text, extra) => out.push(Object.assign({ level, text }, extra || {}));
+  const chk = new Set(checkingAccounts.map(a => a.id)), sav = new Set(savingsAccounts.map(a => a.id));
+  let n = 0, badAmount = 0, badDate = 0, wrongPeriod = 0, unknownAcc = 0, unknownSav = 0, adjWrong = 0;
+  const unknownAccIds = new Set(), tr = {}, seen = {}; let dups = 0;
+  Object.keys(history).forEach(k => (history[k] || []).forEach(e => {
+    n++;
+    if (!e || typeof e !== 'object') { badAmount++; return; }
+    if (!isFinite(Number(e.amount)) || Number(e.amount) <= 0) badAmount++;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) { badDate++; return; }
+    if (k !== '__prev' && /^\d{4}-\d{2}$/.test(k) && getPeriodKey(e.date, cycleStartDay) !== k) wrongPeriod++;
+    if (e.account && !chk.has(e.account)) { unknownAcc++; unknownAccIds.add(e.account); }
+    if (e.savingsAccount && !sav.has(e.savingsAccount)) unknownSav++;
+    if (e.isAdjustment && e.category !== 'ajustement') adjWrong++;
+    if (e.isTransfer && e.transferId) (tr[e.transferId] = tr[e.transferId] || []).push(e);
+    if (!e.isTransfer || e.type !== 'income') {
+      const kk = [e.date, e.type, Math.round((Number(e.amount) || 0) * 100), normTxt(e.label), e.account || ''].join('|');
+      if (seen[kk]) dups++; seen[kk] = 1;
+    }
+  }));
+  add('info', n + ' opération' + (n > 1 ? 's' : '') + ' vérifiée' + (n > 1 ? 's' : '') + ' sur ' + Object.keys(history).length + ' périodes.');
+  if (badAmount) add('error', badAmount + ' opération(s) avec un montant invalide (nul, négatif ou non numérique).');
+  if (badDate) add('error', badDate + ' opération(s) sans date valide.');
+  if (wrongPeriod) add('warn', wrongPeriod + ' opération(s) rangée(s) dans une autre période que celle de leur date (cela arrive si tu as changé le jour de début de période).');
+  if (unknownAcc) add('warn', unknownAcc + ' opération(s) sur un compte inconnu (' + Array.from(unknownAccIds).join(', ') + ') : compte supprimé ou renommé ?');
+  if (unknownSav) add('error', unknownSav + ' opération(s) vers un compte d\'épargne inconnu.');
+  if (adjWrong) add('warn', adjWrong + ' ajustement(s) de solde avec une catégorie inattendue.');
+  // virements
+  let orphan = 0, tooMany = 0, sameType = 0, unbalanced = 0;
+  Object.keys(tr).forEach(id => {
+    const legs = tr[id], hasSav = legs.some(e => e.savingsAccount);
+    if (hasSav) { if (legs.length > 1) tooMany++; return; }
+    if (legs.length === 1) { orphan++; return; }
+    if (legs.length > 2) { tooMany++; return; }
+    const ty = legs.map(e => e.type).sort().join();
+    if (ty !== 'expense,income') { sameType++; return; }
+    if (Math.abs(Number(legs[0].amount) - Number(legs[1].amount)) > 0.005) unbalanced++;
+  });
+  if (orphan) add('error', orphan + ' virement(s) entre comptes avec une seule jambe : l\'autre côté manque, le total de tes comptes est faussé.');
+  if (tooMany) add('warn', tooMany + ' virement(s) avec trop de lignes liées.');
+  if (sameType) add('error', sameType + ' virement(s) dont les deux côtés sont de même sens.');
+  if (unbalanced) add('error', unbalanced + ' virement(s) dont les deux montants diffèrent.');
+  if (dups) add('warn', dups + ' doublon(s) possible(s) (même date, montant, libellé et compte) : page Mois → Rechercher → « Détecter les doublons ».');
+  // références
+  const oa = Object.keys(accountOpeningBalances).filter(id => !chk.has(id));
+  if (oa.length) add('warn', 'Soldes de départ conservés pour des comptes inconnus : ' + oa.join(', ') + '.');
+  let sn = 0; savingsHistory.forEach(x => Object.keys(x.balances || {}).forEach(id => { if (!sav.has(id)) sn++; }));
+  if (sn) add('warn', sn + ' valeur(s) de relevé d\'épargne pour un compte inconnu.');
+  const rb = recurring.filter(r => (r.account && !chk.has(r.account) && String(r.account).indexOf('sav:') !== 0) || (r.toAccount && !chk.has(r.toAccount) && String(r.toAccount).indexOf('sav:') !== 0));
+  if (rb.length) add('warn', rb.length + ' opération(s) récurrente(s) sur un compte inconnu : ' + rb.map(r => r.label).join(', ') + '.');
+  const dupIn = (list) => { const c = {}; list.forEach(a => { c[a.id] = (c[a.id] || 0) + 1; }); return Object.keys(c).filter(i => c[i] > 1); };
+  const dupIds = dupIn(checkingAccounts).concat(dupIn(savingsAccounts));
+  if (dupIds.length) add('error', 'Identifiant de compte en double : ' + dupIds.join(', ') + '.');
+  try { const am = buildAmortization(mortgage); if (mortgage.capital > 0 && am && am.error) add('warn', 'Crédit immobilier : ' + am.error); } catch (e) { /* ignore */ }
+  const problems = out.filter(o => o.level !== 'info');
+  if (!problems.length) add('ok', 'Aucune anomalie détectée.');
+  return out;
+}
+function runAudit() {
+  const box = document.getElementById('audit-result'); if (!box) return;
+  const res = auditData();
+  const icon = { info: 'ℹ️', ok: '✅', warn: '⚠️', error: '❌' };
+  const accs = allAccounts(), rows = accs.map(a => ({ a, b: accountBalanceToday(a) }));
+  const tot = rows.reduce((t, r) => t + r.b, 0);
+  box.innerHTML = res.map(r => `<div style="font-size:13px; padding:3px 0;">${icon[r.level]} ${esc(r.text)}</div>`).join('') +
+    `<details style="margin-top:8px;"><summary style="cursor:pointer; font-size:13px; font-weight:600;">Tous mes comptes aujourd'hui : ${fmt(tot)}</summary>${rows.map(r => `<div style="font-size:12px; display:flex; justify-content:space-between; padding:2px 0;"><span>${r.a.kind === 'savings' ? '💰' : '🏦'} ${esc(r.a.label)}${r.a.bank ? ' <span style="color:var(--text-secondary);">(' + esc(r.a.bank) + ')</span>' : ''}</span><span>${fmt2(r.b)}</span></div>`).join('')}</details>`;
+}
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function dupCheck(form) {
@@ -7918,7 +8005,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 33; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 34; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
