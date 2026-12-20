@@ -273,7 +273,8 @@
   }
   @media (max-width: 600px) {
     body { padding: 12px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
-    .pnav { font-size: 13px; padding: 10px 2px; }
+    .pnav { font-size: 11px; padding: 7px 1px; flex-direction: column; gap: 2px; }
+    .pnav svg { width: 20px; height: 20px; }
     .period-bar { top: 52px; }
     .recon-row { grid-template-columns: 1fr 1fr !important; min-width: 0; }
     .recon-head { display: none; }
@@ -663,11 +664,16 @@
   <p id="sync-badge" style="display:none; margin:-8px 0 16px; font-size:12px; font-weight:600;"></p>
 
   <nav class="pagenav" aria-label="Navigation">
+    <button type="button" class="pnav" data-page="accueil" onclick="showPage('accueil')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7M6 10v9.5h12V10M10 19.5v-5h4v5"/></svg></span><span class="pl">Accueil</span></button>
     <button type="button" class="pnav active" data-page="mois" onclick="showPage('mois')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="pl">Mois</span></button>
     <button type="button" class="pnav" data-page="patrimoine" onclick="showPage('patrimoine')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5 12 4l8.5 5.5M5 20h14M6.5 10.5v7M10.5 10.5v7M13.5 10.5v7M17.5 10.5v7"/></svg></span><span class="pl">Patrimoine</span></button>
     <button type="button" class="pnav" data-page="budget" onclick="showPage('budget')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3.8A8.5 8.5 0 0 1 20.2 9H15z"/></svg></span><span class="pl">Budget</span></button>
     <button type="button" class="pnav" data-page="projection" onclick="showPage('projection')"><span class="pi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5 9 12l3.5 3.5 8-9.5"/><path d="M15.5 6H20.5v5"/></svg></span><span class="pl">Projection</span></button>
   </nav>
+
+  <div id="page-accueil" class="page">
+    <div id="home-root"></div>
+  </div>
 
   <div id="page-mois" class="page active">
     <div class="month-selector period-bar">
@@ -1316,6 +1322,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
+          <li><strong>Accueil</strong> : la page d'ouverture résume la période (reste à vivre, soldes, patrimoine net, dépenses principales, mois de sécurité) et rassemble les alertes : point sur les comptes à refaire, récurrentes des 7 prochains jours, échéances du projet immo, clôture de fin d'année, anomalies à vérifier.</li>
           <li><strong>Vérifier mes données</strong> : Réglages → « Vérifier mes données » contrôle la cohérence (montants, dates, virements à une seule jambe, comptes inconnus, doublons, récurrentes) et affiche tous tes comptes courants et d'épargne au même endroit avec leur solde du jour. Rien n'est modifié.</li>
           <li><strong>Bilan et clôture de fin d'année</strong> : page Budget → « Bilan et clôture de fin d'année » : année civile, tableau poste par poste sur 12 mois (touche un montant pour corriger l'opération), 5 graphiques, liste de contrôle, verrouillage de l'année (🔒 : plus d'ajout, de modification ni de suppression tant qu'elle n'est pas déverrouillée), « Enregistrer la clôture » (photo des soldes, de l'épargne et du patrimoine), export Excel et PDF (le PDF passe par l'impression : choisis « Enregistrer en PDF »).</li>
           <li><strong>Saisie rapide depuis l'écran d'accueil (iPhone)</strong> : l'appli s'ouvre directement sur le formulaire prérempli grâce à un lien du type <code>…/budget/?add=1&amp;amount=12,5&amp;label=Café</code> (options : <code>type</code> = expense, income ou transfer ; <code>account</code> ; <code>to</code> pour un virement ; <code>category</code> ; <code>date</code>). Dans l'app Raccourcis : nouvelle action « Demander une entrée » (type Nombre, « Montant ? »), puis « Ouvrir les URL » avec le lien et le résultat à la suite de <code>amount=</code>, puis « Ajouter à l'écran d'accueil ». Les raccourcis s'ouvrent dans Safari ; si tu utilises l'appli ajoutée à l'écran d'accueil, ses données sont séparées de Safari : connecte la synchronisation dans les deux.</li>
@@ -2924,11 +2931,11 @@ function update() {
   saveState(state);
 }
 
-const PAGE_OF = { mois: 'mois', budget: 'budget', patrimoine: 'patrimoine', projection: 'projection', reglages: 'reglages', aide: 'aide',
+const PAGE_OF = { accueil: 'accueil', mois: 'mois', budget: 'budget', patrimoine: 'patrimoine', projection: 'projection', reglages: 'reglages', aide: 'aide',
   historique: 'mois', prevu: 'mois', simulation: 'budget', graphiques: 'budget',
   epargne: 'patrimoine', credit: 'patrimoine', immo: 'patrimoine', fiscal: 'patrimoine', recapitulatif: 'patrimoine', tutoriel: 'aide' };
 
-const PAGE_TITLES = { mois: 'Mon mois', budget: 'Mon budget', patrimoine: 'Mon patrimoine', projection: 'Ma projection', reglages: 'Réglages', aide: 'Aide' };
+const PAGE_TITLES = { accueil: 'Accueil', mois: 'Mon mois', budget: 'Mon budget', patrimoine: 'Mon patrimoine', projection: 'Ma projection', reglages: 'Réglages', aide: 'Aide' };
 function applyActivePage(page) {
   activePage = page;
   const hd = document.getElementById('page-heading');
@@ -2956,6 +2963,7 @@ function renderPage(page) {
   if (page === 'mois') { renderMonthLabel(); renderExpenseList(); renderPayPlan(); renderPlanVsActual(); }
   if (page === 'budget') { updateCharts(); renderAnnual(); if ((document.getElementById('blk-bilan') || {}).open) renderBilan(); }
   if (page === 'patrimoine') { ['blk-epargne', 'blk-credit', 'blk-immo', 'blk-fiscal', 'blk-recapitulatif'].forEach(k => BLOCK_RENDER[k]()); renderNetWorth(); }
+  if (page === 'accueil') renderHome();
   if (page === 'projection') renderProjection();
   if (page === 'reglages') { if (typeof renderSyncUI === 'function') renderSyncUI(); renderRestorePoints(); }
 }
@@ -6367,7 +6375,7 @@ function allAccounts() {
   return checkingAccounts.map(a => ({ id: a.id, label: a.label, kind: 'checking', bank: a.bank || '' }))
     .concat(savingsAccounts.map(a => ({ id: a.id, label: a.label, kind: 'savings', bank: a.bank || '' })));
 }
-function accountBalanceToday(acc) {
+function accountBalanceAny(acc) {
   const today = localToday();
   try { return acc.kind === 'savings' ? balanceAt(acc.id, today) : accountBalanceAt(acc.id, today); } catch (e) { return 0; }
 }
@@ -6434,10 +6442,87 @@ function runAudit() {
   const box = document.getElementById('audit-result'); if (!box) return;
   const res = auditData();
   const icon = { info: 'ℹ️', ok: '✅', warn: '⚠️', error: '❌' };
-  const accs = allAccounts(), rows = accs.map(a => ({ a, b: accountBalanceToday(a) }));
+  const accs = allAccounts(), rows = accs.map(a => ({ a, b: accountBalanceAny(a) }));
   const tot = rows.reduce((t, r) => t + r.b, 0);
   box.innerHTML = res.map(r => `<div style="font-size:13px; padding:3px 0;">${icon[r.level]} ${esc(r.text)}</div>`).join('') +
     `<details style="margin-top:8px;"><summary style="cursor:pointer; font-size:13px; font-weight:600;">Tous mes comptes aujourd'hui : ${fmt(tot)}</summary>${rows.map(r => `<div style="font-size:12px; display:flex; justify-content:space-between; padding:2px 0;"><span>${r.a.kind === 'savings' ? '💰' : '🏦'} ${esc(r.a.label)}${r.a.bank ? ' <span style="color:var(--text-secondary);">(' + esc(r.a.bank) + ')</span>' : ''}</span><span>${fmt2(r.b)}</span></div>`).join('')}</details>`;
+}
+
+// ---------- page d'accueil ----------
+function homeAlerts() {
+  const out = [], today = localToday(), per = currentAutoPeriod();
+  const dayDiff = (iso) => Math.round((new Date(iso) - new Date(today)) / 86400000);
+  // point sur les comptes
+  const bps = Object.keys(balancePoints).filter(d => Object.keys(balancePoints[d] || {}).length).sort();
+  const last = bps[bps.length - 1];
+  if (!last) out.push(['⚖️', 'Aucun point sur les comptes enregistré.', 'openBalancePoint()']);
+  else { const age = -dayDiff(last); if (age >= 7) out.push(['⚖️', 'Dernier point sur les comptes il y a ' + age + ' jours.', 'openBalancePoint()']); }
+  // récurrentes à venir (7 jours) non encore passées
+  try {
+    recurring.forEach(r => {
+      const date = dateForDayInPeriod(per, r.day), dd = dayDiff(date);
+      if (dd < 0 || dd > 7) return;
+      if ((history[per] || []).some(e => e.recurringId === r.id)) return;
+      out.push(['🔁', (r.label || 'Récurrente') + ' prévue ' + (dd === 0 ? 'aujourd\'hui' : 'dans ' + dd + ' j') + ' (' + fmt(r.amount) + ')', "showPage('mois'); openFold('sub-rec')"]);
+    });
+  } catch (e) { /* ignore */ }
+  // échéances du projet immobilier (60 jours)
+  try {
+    const dl = (taxData.immo.deadlines || []).map(q => ({ label: q.label, date: q.date }));
+    const am = buildAmortization(mortgage);
+    if (am && am.deferEndDate && am.deferMonths) dl.push({ label: 'Fin du différé du prêt', date: am.deferEndDate });
+    if (taxData.deno.rentStart) dl.push({ label: 'Première mise en location', date: taxData.deno.rentStart.length === 7 ? taxData.deno.rentStart + '-01' : taxData.deno.rentStart });
+    dl.forEach(q => { const dd = dayDiff(q.date); if (dd >= 0 && dd <= 60) out.push(['🏗️', q.label + ' : ' + (dd === 0 ? 'aujourd\'hui' : 'dans ' + dd + ' j'), "showPage('patrimoine'); switchTab('immo')"]); });
+  } catch (e) { /* ignore */ }
+  // clôture de fin d'année
+  const Y = today.slice(0, 4), mo = Number(today.slice(5, 7));
+  if (mo >= 11 && !(taxData.closures[Y])) out.push(['🧾', 'Pense à la clôture ' + Y + ' (Budget → Bilan et clôture).', "showPage('budget'); document.getElementById('blk-bilan').open = true; renderBilan()"]);
+  // anomalies
+  try { const pr = auditData().filter(x => x.level === 'error' || x.level === 'warn'); if (pr.length) out.push(['🔍', pr.length + ' point' + (pr.length > 1 ? 's' : '') + ' à vérifier dans tes données.', "showPage('reglages'); runAudit()"]); } catch (e) { /* ignore */ }
+  return out;
+}
+function renderHome() {
+  const root = document.getElementById('home-root');
+  if (!root) return;
+  const per = currentAutoPeriod(), today = localToday();
+  const all = history[per] || [];
+  const entries = all.filter(e => !e.isTransfer && !isAdj(e));
+  const savOut = all.reduce((t, e) => t + savingsFlow(e), 0);
+  const sum = (ty) => entries.filter(e => e.type === ty).reduce((t, e) => t + e.amount, 0);
+  const income = sum('income'), spent = sum('expense'), out = spent + savOut;
+  const planned = (() => { try { const t = computeTotals(); return t.expenses + t.savings; } catch (e) { return 0; } })();
+  const rest = income - out, pct = planned > 0 ? Math.min(100, out / planned * 100) : 0;
+  const barCol = out > planned && planned > 0 ? 'var(--accent-bad)' : (pct >= 90 ? '#FF9500' : 'var(--accent)');
+  // comptes
+  const chk = checkingAccounts.map(a => ({ a, b: accountBalanceToday(a.id) }));
+  const cashT = chk.reduce((t, r) => t + r.b, 0);
+  const sav = estimatedSavingsAt(today), crd = mortgageCrdAt(today), prop = Number(mortgage.propertyValue) || 0;
+  const net = cashT + sav + prop - crd;
+  // précaution
+  const liquid = new Set(projLiquidIds());
+  const liqBal = savingsAccounts.filter(a => liquid.has(a.id)).reduce((t, a) => t + balanceAt(a.id, today), 0);
+  const need = items.filter(it => it.type !== 'income' && it.type !== 'savings').reduce((t, it) => t + (Number(it.value) || 0), 0);
+  const covered = need > 0 ? liqBal / need : 0;
+  // dépenses par groupe
+  const byG = {};
+  entries.filter(e => e.type === 'expense').forEach(e => { const g = groups.find(gr => gr.items.some(i => i.id === e.category)); const k = g ? g.title : 'Autres'; byG[k] = (byG[k] || 0) + e.amount; });
+  const topG = Object.keys(byG).sort((a, b) => byG[b] - byG[a]).slice(0, 5), maxG = topG.length ? byG[topG[0]] : 1;
+  const alerts = homeAlerts();
+  const goal = (projData.goals || [])[0];
+  const card = (inner, extra) => `<div class="section" style="margin-bottom:12px; ${extra || ''}">${inner}</div>`;
+  let h = `<div class="hero" style="margin-bottom:12px;"><div class="hero-main"><p class="hero-label">Reste de la période</p><p class="hero-value" style="${rest < 0 ? 'color:var(--accent-bad);' : ''}">${fmt(rest)}</p>
+    <p class="hero-sub">${income === 0 && out === 0 ? 'Aucune opération pour l\'instant · budget prévu : ' + fmt(planned) : 'Encaissé ' + fmt(income) + ' · dépensé ' + fmt(out) + ' sur ' + fmt(planned) + ' prévus (' + Math.round(pct) + ' %)'}</p>
+    <div class="hero-bar" aria-hidden="true"><div style="height:100%; width:${pct}%; background:${barCol}; border-radius:inherit;"></div></div></div></div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"><button type="button" class="export-btn" onclick="openQuickSheet()" style="background:var(--accent); color:#fff; flex:1;">➕ Saisir une opération</button><button type="button" class="export-btn" onclick="openBalancePoint()" style="flex:1;">⚖️ Point sur mes comptes</button></div>`;
+  if (alerts.length) h += card(`<h2 style="margin:0 0 6px;">🔔 À regarder</h2>` + alerts.map(a => `<div style="display:flex; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid var(--border); font-size:13px;"><span>${a[0]}</span><span style="flex:1;">${esc(a[1])}</span><button type="button" class="export-btn" style="padding:3px 10px;" onclick="${a[2]}">Voir</button></div>`).join(''));
+  else h += card('<div style="font-size:13px;">✅ Rien à signaler pour le moment.</div>');
+  h += card(`<h2 style="margin:0 0 6px;">🏦 Mes comptes</h2>${chk.map(r => `<div style="display:flex; justify-content:space-between; padding:3px 0; font-size:14px;"><span>${esc(r.a.label)}</span><strong style="${r.b < 0 ? 'color:var(--accent-bad);' : ''}">${fmt(r.b)}</strong></div>`).join('')}
+    <div style="display:flex; justify-content:space-between; padding:3px 0; font-size:14px;"><span>💰 Épargne estimée</span><strong>${fmt(sav)}</strong></div>
+    <div style="display:flex; justify-content:space-between; padding:6px 0 0; margin-top:4px; border-top:1px solid var(--border); font-size:15px;"><span>Patrimoine net${prop ? ' (bien inclus)' : ''}</span><strong style="${net < 0 ? 'color:var(--accent-bad);' : ''}">${fmt(net)}</strong></div>`);
+  if (topG.length) h += card(`<h2 style="margin:0 0 6px;">📊 Dépenses de la période</h2>${topG.map(k => `<div style="font-size:12px; margin:5px 0;"><div style="display:flex; justify-content:space-between;"><span>${esc(k)}</span><span>${fmt(byG[k])}</span></div><div style="height:6px; background:var(--border); border-radius:3px;"><div style="height:100%; width:${Math.round(byG[k] / maxG * 100)}%; background:var(--accent); border-radius:3px;"></div></div></div>`).join('')}`);
+  h += card(`<h2 style="margin:0 0 6px;">🛟 Sécurité</h2><div style="font-size:13px; line-height:1.6;">Épargne de précaution : <strong style="${covered < 3 ? 'color:var(--accent-bad);' : ''}">${covered.toFixed(1).replace('.', ',')} mois</strong> de dépenses couverts.${goal ? '<br>Objectif « ' + esc(goal.label) + ' » : <strong>' + fmt(projAccBalance(goal.acc)) + ' / ' + fmt(goal.target) + '</strong>' : ''}</div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;"><button type="button" class="export-btn" onclick="showPage('projection')">📈 Projection</button><button type="button" class="export-btn" onclick="showPage('patrimoine')">🏛️ Patrimoine</button></div>`);
+  root.innerHTML = h;
 }
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -8005,7 +8090,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 34; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 35; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -9563,6 +9648,7 @@ document.addEventListener('DOMContentLoaded', () => {
   syncBoot();
   setTimeout(maybeAutoPost, 600);
   setTimeout(() => { try { if (!launchParamsPending) showBalanceReminder(); } catch (e) { console.warn(e); } }, 900);
+  try { if (!launchParamsPending) showPage('accueil'); } catch (e) { console.warn(e); }
   setTimeout(() => { try { handleLaunchParams(); } catch (e) { console.warn(e); } }, 450);
 
 
