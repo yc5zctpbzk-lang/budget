@@ -547,17 +547,26 @@
   @keyframes qaFade { from { opacity: 0; } to { opacity: 1; } }
   .expense-form.in-sheet { display: flex; flex-direction: column; gap: 10px; margin: 0; }
   .expense-form.in-sheet > * { width: 100%; flex: none; }
+  .expense-form.in-sheet #expense-swap-btn { width: auto; }
   .swap-btn { flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text-primary); cursor: pointer; font-size: 16px; line-height: 1; }
   .continue-btn { background: var(--bg) !important; color: var(--accent) !important; border: 1px solid var(--accent) !important; }
   .expense-form:not(.in-sheet) #expense-continue-btn { display: none; }
-  .expense-form.in-sheet #expense-swap-btn { width: auto; align-self: center; order: -6; }
+  .expense-form #expense-amount { order: -90; }
+  .expense-form #expense-type { order: -80; }
+  .expense-form #expense-account { order: -70; }
+  .expense-form #expense-swap-btn { order: -60; }
+  .expense-form #expense-to-account { order: -50; }
+  .expense-form #expense-cat-chips { order: -45; }
+  .expense-form #expense-category { order: -40; }
+  .expense-form #expense-label { order: -30; }
+  .expense-form #expense-date-quick { order: -20; }
+  .expense-form #expense-date { order: -15; }
+  .cat-chips, .date-quick { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 100%; }
+  .cat-chips button, .date-quick button { background: var(--bg) !important; color: var(--text-primary) !important; border: 1px solid var(--border) !important; border-radius: 999px !important; padding: 5px 11px !important; font-size: 12px !important; }
+  .cat-chips button.on, .date-quick button.on { background: var(--accent-a14, rgba(0,122,255,.14)) !important; color: var(--accent) !important; border-color: var(--accent) !important; }
+  .expense-form.in-sheet #expense-swap-btn { width: auto; align-self: center; }
   .expense-form.in-sheet #expense-continue-btn { padding: 12px; font-size: 15px; }
-  .expense-form.in-sheet #expense-amount { order: -9; font-size: 28px !important; font-weight: 700; text-align: center; padding: 14px; }
-  .expense-form.in-sheet #expense-type { order: -8; }
-  .expense-form.in-sheet #expense-account { order: -7; }
-  .expense-form.in-sheet #expense-to-account { order: -5; }
-  .expense-form.in-sheet #expense-category { order: -4; }
-  .expense-form.in-sheet #expense-label { order: -3; }
+  .expense-form.in-sheet #expense-amount { font-size: 28px !important; font-weight: 700; text-align: center; padding: 14px; }
   #qa-slot #quick-entry-wrap > p { display: none; }
   .expense-form.in-sheet #expense-submit-btn { padding: 14px; font-size: 16px; margin-top: 4px; }
   #qa-slot #quick-entry-wrap { margin-bottom: 10px; }
@@ -725,7 +734,9 @@
       <details class="sub" id="sub-add" open>
         <summary><h2>➕ Ajouter une dépense/recette</h2></summary>
       <div class="expense-form">
-        <input type="date" id="expense-date" placeholder="Date">
+        <input type="date" id="expense-date" placeholder="Date" style="display:none;" onchange="syncDateQuick()">
+        <div id="expense-date-quick" class="date-quick" role="group" aria-label="Date"><button type="button" data-q="0" onclick="setQuickDate(0)">Aujourd'hui</button><button type="button" data-q="-1" onclick="setQuickDate(-1)">Hier</button><button type="button" data-q="x" onclick="setQuickDate('x')">📅 Autre date</button></div>
+        <div id="expense-cat-chips" class="cat-chips" role="group" aria-label="Catégories fréquentes"></div>
         <select id="expense-type" onchange="toggleTransferFields('expense')">
           <option value="expense">Dépense</option>
           <option value="income">Recette</option>
@@ -1322,6 +1333,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
+          <li><strong>Saisie guidée</strong> : même disposition partout (montant, type, compte, catégorie, libellé). Le compte est obligatoire pour une dépense ou une recette. La date est « Aujourd'hui », « Hier » ou « Autre date ». Les catégories que tu utilises le plus apparaissent en puces. L'appli te prévient si une dépense est classée dans une catégorie de recette, ou si le même montant existe déjà à ±1 jour sur un autre compte.</li>
           <li><strong>Accueil</strong> : la page d'ouverture résume la période (reste à vivre, soldes, patrimoine net, dépenses principales, mois de sécurité) et rassemble les alertes : point sur les comptes à refaire, récurrentes des 7 prochains jours, échéances du projet immo, clôture de fin d'année, anomalies à vérifier.</li>
           <li><strong>Vérifier mes données</strong> : Réglages → « Vérifier mes données » contrôle la cohérence (montants, dates, virements à une seule jambe, comptes inconnus, doublons, récurrentes) et affiche tous tes comptes courants et d'épargne au même endroit avec leur solde du jour. Rien n'est modifié.</li>
           <li><strong>Bilan et clôture de fin d'année</strong> : page Budget → « Bilan et clôture de fin d'année » : année civile, tableau poste par poste sur 12 mois (touche un montant pour corriger l'opération), 5 graphiques, liste de contrôle, verrouillage de l'année (🔒 : plus d'ajout, de modification ni de suppression tant qu'elle n'est pas déverrouillée), « Enregistrer la clôture » (photo des soldes, de l'épargne et du patrimoine), export Excel et PDF (le PDF passe par l'impression : choisis « Enregistrer en PDF »).</li>
@@ -2793,7 +2805,7 @@ function renderExpenseAccountOptions() {
 
     const noneOpt = document.createElement('option');
     noneOpt.value = '';
-    noneOpt.textContent = 'Compte non précisé';
+    noneOpt.textContent = 'Choisir le compte…';
     select.appendChild(noneOpt);
 
     checkingAccounts.forEach(acc => {
@@ -3269,7 +3281,7 @@ function toggleTransferFields(prefix) {
   const acct = formEl(prefix, 'account');
   if (acct) {
     acct.title = isTransfer ? 'De : compte qui envoie' : 'Compte';
-    if (acct.options.length && acct.options[0].value === '') acct.options[0].textContent = isTransfer ? 'De : choisir un compte…' : 'Compte non précisé';
+    if (acct.options.length && acct.options[0].value === '') acct.options[0].textContent = isTransfer ? 'De : choisir un compte…' : 'Choisir le compte…';
   }
   const to = formEl(prefix, 'to-account');
   if (to) {
@@ -3281,6 +3293,7 @@ function toggleTransferFields(prefix) {
   if (swap) swap.style.display = isTransfer ? '' : 'none';
   const cat = formEl(prefix, 'category');
   if (cat) cat.style.display = isTransfer ? 'none' : '';
+  if (prefix === 'expense') { try { renderCatChips(); syncDateQuick(); } catch (e) { /* ignore */ } }
 }
 function swapTransferAccounts(prefix) {
   const a = formEl(prefix, 'account'), t = formEl(prefix, 'to-account');
@@ -3406,6 +3419,7 @@ function finishEntrySave(prefix, period) {
   renderMonthLabel();
   renderExpenseList();
   updateCharts();
+  try { renderCatChips(); syncDateQuick(); } catch (e) { /* ignore */ }
   if (fromSheet) {
     if (entryKeepOpen) {
       showToast(sheetMsg);
@@ -3421,6 +3435,11 @@ function addExpense(prefix) {
   if (isNaN(f.amount) || f.amount <= 0) {
     alert('Merci de renseigner un montant valide (> 0).');
     return;
+  }
+  if ((f.type === 'expense' || f.type === 'income') && !f.account) { alert('Choisis le compte : sans compte, les soldes de tes comptes seraient faux.'); return; }
+  if (f.type === 'expense') {
+    const itc = items.find(i => i.id === f.category);
+    if (itc && itc.type === 'income' && !confirm('« ' + itc.label + ' » est une catégorie de recette, mais tu saisis une dépense.\n\nEnregistrer quand même ?')) return;
   }
   if (isYearLocked(f.date)) { alert(lockedMsg(f.date)); return; }
   if (editingEntry && isYearLocked(editingEntry.date)) { alert(lockedMsg(editingEntry.date)); return; }
@@ -6524,6 +6543,41 @@ function renderHome() {
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;"><button type="button" class="export-btn" onclick="showPage('projection')">📈 Projection</button><button type="button" class="export-btn" onclick="showPage('patrimoine')">🏛️ Patrimoine</button></div>`);
   root.innerHTML = h;
 }
+
+// ---------- saisie : dates rapides et catégories fréquentes ----------
+function isoShift(days) { const d = new Date(localToday() + 'T12:00:00'); d.setDate(d.getDate() + days); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function setQuickDate(k) {
+  const el = formEl('expense', 'date'); if (!el) return;
+  if (k === 'x') { el.style.display = ''; el.dataset.other = '1'; try { el.focus(); } catch (e) { /* ignore */ } }
+  else { el.value = isoShift(k); el.style.display = 'none'; delete el.dataset.other; }
+  syncDateQuick(); const f = el.closest('.expense-form'); if (f) dupCheck(f);
+}
+function syncDateQuick() {
+  const el = formEl('expense', 'date'), box = document.getElementById('expense-date-quick');
+  if (!el || !box) return;
+  const v = el.value || localToday();
+  const kind = v === localToday() ? '0' : (v === isoShift(-1) ? '-1' : 'x');
+  if (kind === 'x') el.style.display = '';
+  else if (!el.dataset.other) el.style.display = 'none';
+  box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === (el.dataset.other ? 'x' : kind)));
+}
+function renderCatChips() {
+  const box = document.getElementById('expense-cat-chips'), sel = formEl('expense', 'category'), ty = formEl('expense', 'type');
+  if (!box || !sel || !ty) return;
+  if (ty.value === 'transfer') { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const since = isoShift(-120), cnt = {};
+  Object.keys(history).forEach(k => (history[k] || []).forEach(e => {
+    if (!e || e.isTransfer || isAdj(e) || e.type !== ty.value || !e.date || e.date < since) return;
+    cnt[e.category] = (cnt[e.category] || 0) + 1;
+  }));
+  const opts = new Set(Array.from(sel.options).map(o => o.value));
+  const top = Object.keys(cnt).filter(c => opts.has(c)).sort((a, b) => cnt[b] - cnt[a]).slice(0, 6);
+  const lab = (c) => { const o = Array.from(sel.options).find(x => x.value === c); return o ? o.textContent : c; };
+  box.innerHTML = top.map(c => `<button type="button" data-c="${esc(c)}" class="${sel.value === c ? 'on' : ''}">${esc(lab(c))}</button>`).join('');
+  box.querySelectorAll('button').forEach(b => { b.onclick = () => { sel.value = b.dataset.c; sel.dataset.last = b.dataset.c; renderCatChips(); }; });
+}
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'expense-category') { try { renderCatChips(); } catch (x) { /* ignore */ } } });
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function dupCheck(form) {
@@ -6537,7 +6591,17 @@ function dupCheck(form) {
   const text = normTxt(lab.value);
   const date = (formEl(prefix, 'date') || {}).value || '';
   note.style.display = 'none'; note.textContent = '';
-  if (isNaN(amount) || amount <= 0 || text.length < 3) return;
+  if (isNaN(amount) || amount <= 0) return;
+  const acctSel = (formEl(prefix, 'account') || {}).value || '';
+  const near = [];
+  if (date) Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
+    if (e === editingEntry || !e.date || Math.abs((e.amount || 0) - amount) > 0.005 || (e.isTransfer && e.type === 'income')) return;
+    if (Math.abs((new Date(e.date) - new Date(date)) / 86400000) <= 1 && (e.account || '') !== acctSel) near.push(e);
+  }));
+  if (text.length < 3) {
+    if (near.length) { note.textContent = '⚠ Même montant à ±1 jour sur un autre compte : ' + near.slice(0, 2).map(e => `${e.label || 'sans libellé'} · ${fmtDateFr(e.date)} · ${e.account ? accountLabelById(e.account) : 'sans compte'}`).join(' ; ') + '. Doublon ?'; note.style.display = 'block'; }
+    return;
+  }
   const found = [];
   Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
     if (e === editingEntry || Math.abs((e.amount || 0) - amount) > 0.005) return;
@@ -6545,11 +6609,18 @@ function dupCheck(form) {
     const el = normTxt(e.label);
     if (el === text || el.indexOf(text) > -1 || text.indexOf(el) > -1) found.push(e);
   }));
-  if (!found.length) return;
+  if (!found.length) {
+    if (near.length) { note.textContent = '⚠ Même montant à ±1 jour sur un autre compte : ' + near.slice(0, 2).map(e => `${e.label || 'sans libellé'} · ${fmtDateFr(e.date)} · ${e.account ? accountLabelById(e.account) : 'sans compte'}`).join(' ; ') + '. Doublon ?'; note.style.display = 'block'; }
+    return;
+  }
   found.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   note.innerHTML = '⚠ Déjà saisi ? ' + found.slice(0, 3).map(e => `${esc(e.label)} · ${fmt2(e.amount)} · ${esc(fmtDateFr(e.date))}${e.account ? ' · ' + esc(accountLabelById(e.account)) : ''}${e.date === date ? ' <strong>(même date)</strong>' : ''}`).join(' — ') + (found.length > 3 ? ` (+${found.length - 3})` : '');
   note.style.display = 'block';
 }
+document.addEventListener('change', (e) => {
+  const t = e.target; if (!t || !t.closest || !/^expense-(account|date)$/.test(t.id || '')) return;
+  const form = t.closest('.expense-form'); if (form) dupCheck(form);
+});
 document.addEventListener('input', (e) => {
   const t = e.target; if (!t || !t.closest) return;
   const form = t.closest('.expense-form');
@@ -6900,6 +6971,7 @@ function openQuickSheet() {
   form.classList.add('in-sheet');
   const d = formEl('expense', 'date');
   if (d && !d.value) d.value = localToday();
+  try { renderCatChips(); syncDateQuick(); } catch (e) { /* ignore */ }
   const sheet = document.getElementById('qa-sheet');
   sheet.classList.add('show');
   sheet.setAttribute('aria-hidden', 'false');
@@ -8090,7 +8162,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 35; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 36; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
