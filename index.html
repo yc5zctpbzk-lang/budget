@@ -1293,7 +1293,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
-          <li><strong>Projection</strong> : l'onglet « Projection » simule ton avenir (trésorerie, épargne, patrimoine net) à 12, 24, 36 ou 60 mois, avec des scénarios comparables : bien loué ou non, augmentation de salaire, fin d'un crédit, dépense ponctuelle. Elle lit ton budget mais ne modifie jamais tes pages principales.</li>
+          <li><strong>Projection</strong> : l'onglet « Projection » simule ton avenir (trésorerie, épargne, patrimoine net) à 12, 24, 36 ou 60 mois, avec des scénarios comparables : bien loué ou non, augmentation de salaire, fin d'un crédit, dépense ponctuelle. Elle lit ton budget mais ne modifie jamais tes pages principales. Elle contient aussi l'épargne de précaution (mois de dépenses couverts), tes objectifs d'épargne (échéance, versement mensuel nécessaire) et le rendement réel de chaque compte (taux − inflation).</li>
           <li><strong>Saisie unique</strong> : une seule fenêtre de saisie pour toutes les opérations. Dans chaque bloc de compte, « Ajouter une opération » (et le ✏️ d'une ligne) ouvre cette fenêtre avec le compte déjà choisi. « Ajouter et continuer » enregistre sans fermer.</li>
           <li><strong>Virement entre comptes</strong> : type « Virement entre comptes » avec « De » (compte qui envoie) et « Vers » (compte qui reçoit) ; le bouton ⇄ les inverse. L'épargne peut être l'un ou l'autre</li>
           <li><strong>⚖️ Point sur mes comptes</strong> : quand tu enregistres ton salaire, une fenêtre te demande le solde réel de chaque compte courant à cette date. L'appli le compare à son calcul et affiche l'écart ; « Pré-remplir l'ajustement » ouvre le formulaire d'ajout avec le bon montant, que tu valides toi-même. « Plus tard » n'enregistre rien. Le bouton « Faire le point sur mes comptes » (page Mois) rouvre la fenêtre à tout moment. Après un point, la page Mois affiche l'<strong>écart restant</strong> par compte : il diminue à mesure que tu saisis les opérations oubliées (datées avant le point) et passe à « rapprochés » à zéro. Si le dernier point date de plus de 7 jours, un rappel s'affiche à l'ouverture (« Plus tard » le masque pour la journée).</li>
@@ -5774,7 +5774,7 @@ function exportTaxCsv() {
 const PROJ_KEY = 'budget-projection-v1';
 function projId() { return 's' + Math.random().toString(36).slice(2, 8); }
 function defaultProj() {
-  return { horizon: 24, savRate: 2, propGrowth: 0, startCash: '', useAmort: true, current: '',
+  return { horizon: 24, savRate: 2, propGrowth: 0, startCash: '', useAmort: true, current: '', goals: [], liquid: null, rates: {}, inflation: 2, monthsTarget: 6,
     scenarios: [
       { id: 'cur', name: 'Situation actuelle (non loué)', rented: false, rent: 0, rentStart: '', raisePct: 0, raiseFrom: '', extras: [], oneoffs: [] },
       { id: 'rent', name: 'Bien loué', rented: true, rent: 0, rentStart: '', raisePct: 0, raiseFrom: '', extras: [], oneoffs: [] }
@@ -5785,6 +5785,8 @@ function normalizeProj(t) {
   if (!t || typeof t !== 'object') return d;
   const o = Object.assign({}, d, t);
   o.horizon = [12, 24, 36, 60].includes(Number(o.horizon)) ? Number(o.horizon) : 24;
+  o.goals = Array.isArray(o.goals) ? o.goals.filter(g => g && g.id) : [];
+  if (!o.rates || typeof o.rates !== 'object') o.rates = {};
   o.scenarios = (Array.isArray(o.scenarios) && o.scenarios.length ? o.scenarios : d.scenarios).filter(x => x && x.id).map(x => Object.assign({ name: 'Scénario', rented: false, rent: 0, rentStart: '', raisePct: 0, raiseFrom: '', extras: [], oneoffs: [] }, x, { extras: Array.isArray(x.extras) ? x.extras : [], oneoffs: Array.isArray(x.oneoffs) ? x.oneoffs : [] }));
   if (!o.scenarios.length) o.scenarios = d.scenarios;
   if (!o.scenarios.some(x => x.id === o.current)) o.current = o.scenarios[0].id;
@@ -5813,6 +5815,11 @@ function projCompute(sc) {
   });
   const startCash = P.startCash !== '' && !isNaN(Number(P.startCash)) ? Number(P.startCash) : accountsTotalAt(cur);
   let cash = startCash, sav = estimatedSavingsAt(localToday());
+  let effRate = Number(P.savRate) || 0;
+  if (Object.keys(P.rates).length && sav > 0) {
+    const tot = savingsAccounts.reduce((t, a) => t + Math.max(0, balanceAt(a.id, localToday())), 0);
+    if (tot > 0) effRate = savingsAccounts.reduce((t, a) => t + Math.max(0, balanceAt(a.id, localToday())) * (P.rates[a.id] !== undefined ? P.rates[a.id] : effRate), 0) / tot;
+  }
   const prop0 = Number(mortgage.propertyValue) || 0;
   const out = [];
   let minCash = cash, minKey = cur;
@@ -5829,7 +5836,7 @@ function projCompute(sc) {
     sc.oneoffs.forEach(x => { if (x.month === key) extra += Number(x.amount) || 0; });
     const flow = income - exp - savingsC + extra;
     cash += flow;
-    sav = sav * (1 + (Number(P.savRate) || 0) / 1200) + savingsC;
+    sav = sav * (1 + effRate / 1200) + savingsC;
     const lastDay = key + '-28';
     const crd = hasLoan ? mortgageCrdAt(lastDay) : 0;
     const prop = prop0 * Math.pow(1 + (Number(P.propGrowth) || 0) / 1200, k);
@@ -5839,7 +5846,69 @@ function projCompute(sc) {
   }
   return { rows: out, minCash, minKey, startCash, avgFlow: out.reduce((a, r) => a + r.flow, 0) / (out.length || 1) };
 }
-function projSet(k, v) { projData[k] = (k === 'horizon') ? Number(v) : (k === 'useAmort' ? !!v : v); saveProj(); renderProjection(); }
+function projSet(k, v) { projData[k] = (k === 'horizon' || k === 'monthsTarget') ? Number(v) : (k === 'useAmort' ? !!v : v); saveProj(); renderProjection(); }
+function projLiquidIds() {
+  if (Array.isArray(projData.liquid)) return projData.liquid;
+  return savingsAccounts.filter(a => /livret|llds|ldd|fortuneo|tr[ée]so|s[ée]curit/i.test(a.label || '') || /livret|llds|fortuneo/i.test(a.id)).map(a => a.id);
+}
+function projToggleLiquid(id, on) {
+  const ids = new Set(projLiquidIds()); if (on) ids.add(id); else ids.delete(id);
+  projData.liquid = Array.from(ids); saveProj(); renderProjection();
+}
+function projSetRate(id, v) { const x = parseFloat(v); if (isNaN(x)) delete projData.rates[id]; else projData.rates[id] = x; saveProj(); renderProjection(); }
+function projAddGoal() {
+  const g = (i) => document.getElementById(i);
+  const target = parseFloat(g('pg-target').value), label = g('pg-label').value.trim();
+  if (!label || isNaN(target) || target <= 0) { alert('Donne un nom et un montant cible.'); return; }
+  projData.goals.push({ id: projId(), label, target, acc: g('pg-acc').value, date: g('pg-date').value || '' });
+  saveProj(); renderProjection();
+}
+function projDelGoal(id) { projData.goals = projData.goals.filter(x => x.id !== id); saveProj(); renderProjection(); }
+function projAccBalance(accId) { return accId ? balanceAt(accId, localToday()) : estimatedSavingsAt(localToday()); }
+function projAccMonthly(accId) { return items.filter(it => it.type === 'savings' && (!accId || it.savingsTo === accId)).reduce((a, it) => a + (Number(it.value) || 0), 0); }
+function projGoalsHtml() {
+  const P = projData, today = localToday();
+  const rateOf = (accId) => { const r = accId && P.rates[accId] !== undefined ? P.rates[accId] : P.savRate; return (Number(r) || 0) / 1200; };
+  // précaution
+  const liquid = new Set(projLiquidIds());
+  const liqBal = savingsAccounts.filter(a => liquid.has(a.id)).reduce((t, a) => t + balanceAt(a.id, today), 0);
+  const monthlyNeed = items.filter(it => it.type !== 'income' && it.type !== 'savings').reduce((t, it) => t + (Number(it.value) || 0), 0);
+  const covered = monthlyNeed > 0 ? liqBal / monthlyNeed : 0;
+  const goalAmt = monthlyNeed * (Number(P.monthsTarget) || 6);
+  let h = `<h3 style="margin:18px 0 6px; font-size:15px;">🛟 Épargne de précaution</h3>
+  <p style="font-size:12px; color:var(--text-secondary); margin:0 0 6px;">Comptes disponibles (tu choisis) divisés par tes dépenses mensuelles prévues.</p>
+  <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12px; margin-bottom:6px;">${savingsAccounts.map(a => `<label style="display:flex; gap:4px; align-items:center;"><input type="checkbox" ${liquid.has(a.id) ? 'checked' : ''} onchange="projToggleLiquid('${esc(a.id)}', this.checked)" style="width:auto;"> ${esc(a.label)}</label>`).join('')}</div>
+  <div style="font-size:13px; line-height:1.7;">Épargne disponible : <strong>${fmt(liqBal)}</strong> · Dépenses mensuelles prévues : <strong>${fmt(monthlyNeed)}</strong><br>Tu couvres <strong style="color:${covered < 3 ? 'var(--accent-bad)' : 'inherit'}">${covered.toFixed(1).replace('.', ',')} mois</strong> de dépenses. Objectif : <select onchange="projSet('monthsTarget', this.value)">${[3, 4, 6, 9, 12].map(n => `<option value="${n}"${P.monthsTarget === n ? ' selected' : ''}>${n} mois</option>`).join('')}</select> = ${fmt(goalAmt)}${liqBal >= goalAmt ? ' ✓ atteint' : ' (il manque ' + fmt(goalAmt - liqBal) + ')'}</div>`;
+  // objectifs
+  h += `<h3 style="margin:18px 0 6px; font-size:15px;">🎯 Objectifs d'épargne</h3>`;
+  if (!P.goals.length) h += '<p style="font-size:12px; margin:0 0 6px;">Aucun objectif. Ajoute-en un ci-dessous.</p>';
+  P.goals.forEach(gl => {
+    const cur = projAccBalance(gl.acc), monthly = projAccMonthly(gl.acc), r = rateOf(gl.acc);
+    const pct = Math.max(0, Math.min(100, cur / gl.target * 100));
+    let eta = '';
+    if (cur >= gl.target) eta = '✓ objectif atteint';
+    else if (monthly <= 0 && r <= 0) eta = 'aucun versement prévu sur ce compte';
+    else { let b = cur, n = 0; while (b < gl.target && n < 600) { b = b * (1 + r) + monthly; n++; } eta = n >= 600 ? 'hors de portée avec les versements actuels' : 'atteint dans ' + n + ' mois (' + projMonthLabel(shiftPeriod(getPeriodKey(today, cycleStartDay), n)) + ')'; }
+    let need = '';
+    if (gl.date && cur < gl.target) {
+      const curK = getPeriodKey(today, cycleStartDay); const [y1, m1] = curK.split('-').map(Number), [y2, m2] = gl.date.split('-').map(Number);
+      const N = (y2 - y1) * 12 + (m2 - m1);
+      if (N > 0) { const f = Math.pow(1 + r, N); const req = r > 0 ? (gl.target - cur * f) * r / (f - 1) : (gl.target - cur) / N; need = `<br>Pour le ${projMonthLabel(gl.date)} : <strong>${fmt(Math.max(0, req))}/mois</strong> (tu verses ${fmt(monthly)}).`; }
+      else need = '<br><span style="color:var(--accent-bad);">Date dépassée.</span>';
+    }
+    h += `<div class="bp-row"><div class="bp-top"><strong>${esc(gl.label)}</strong><span>${fmt(cur)} / ${fmt(gl.target)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="projDelGoal('${gl.id}')">✕</button></span></div><div class="hero-bar" style="margin:6px 0;"><div style="height:100%; width:${pct}%; background:var(--accent); border-radius:inherit;"></div></div><div style="font-size:12px;">${esc(gl.acc ? ((savingsAccounts.find(a => a.id === gl.acc) || {}).label || '') : 'Toute l\'épargne')} · ${eta}${need}</div></div>`;
+  });
+  h += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;"><input type="text" id="pg-label" placeholder="Objectif (ex : apport, voyage)"><input type="number" id="pg-target" step="100" placeholder="Montant cible (€)"><select id="pg-acc"><option value="">Toute l'épargne</option>${savingsAccounts.map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select><input type="month" id="pg-date" title="Échéance (facultatif)"></div><button type="button" class="export-btn" onclick="projAddGoal()" style="margin-top:6px;">➕ Ajouter l'objectif</button>`;
+  // rendements
+  const infl = Number(P.inflation) || 0;
+  h += `<h3 style="margin:18px 0 6px; font-size:15px;">📊 Rendement des comptes</h3>
+  <p style="font-size:12px; color:var(--text-secondary); margin:0 0 6px;">Saisis le taux annuel de chaque compte (ou laisse vide pour le taux par défaut ${esc(P.savRate)} %). Le rendement réel = taux − inflation.</p>
+  <label style="font-size:12px;">Inflation (%/an) <input type="number" step="0.1" value="${esc(P.inflation)}" onchange="projSet('inflation', this.value)" style="width:80px;"></label>
+  <div style="overflow-x:auto; margin-top:6px;"><table style="width:100%; font-size:12px; border-collapse:collapse;"><tr style="text-align:left;"><th>Compte</th><th>Solde</th><th>Taux %</th><th>Réel</th><th>Gain/an</th></tr>
+  ${savingsAccounts.map(a => { const bal = balanceAt(a.id, today); const rate = P.rates[a.id] !== undefined ? P.rates[a.id] : Number(P.savRate) || 0; const real = rate - infl; return `<tr style="border-top:1px solid var(--border);"><td style="padding:4px 4px 4px 0;">${esc(a.label)}</td><td>${fmt(bal)}</td><td><input type="number" step="0.1" value="${P.rates[a.id] !== undefined ? esc(P.rates[a.id]) : ''}" placeholder="${esc(P.savRate)}" onchange="projSetRate('${esc(a.id)}', this.value)" style="width:64px;"></td><td style="color:${real < 0 ? 'var(--accent-bad)' : 'inherit'}">${real.toFixed(1).replace('.', ',')} %</td><td>${fmt(bal * rate / 100)}</td></tr>`; }).join('')}</table></div>`;
+  return h;
+}
+
 function projScSet(k, v) {
   const sc = projScenario();
   if (k === 'rented') sc.rented = !!v;
@@ -5912,6 +5981,7 @@ function renderProjection() {
   <div class="bp-row"><div style="font-size:13px;">Opérations ponctuelles <span style="font-size:11px; color:var(--text-secondary);">(prime, travaux, voyage…)</span></div>
     ${sc.oneoffs.map((x, i) => `<div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:3px 0;"><span>${esc(x.label)} · ${projMonthLabel(x.month)}</span><span>${x.amount > 0 ? '+' : ''}${fmt(x.amount)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="projDelItem('oneoffs', ${i})">✕</button></span></div>`).join('')}
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;"><input type="text" id="pj-o-label" placeholder="Libellé"><input type="number" id="pj-o-amount" step="1" placeholder="Montant (€)"><input type="month" id="pj-o-month"><button type="button" class="export-btn" onclick="projAddOneoff()">➕ Ajouter</button></div></div>
+  ${projGoalsHtml()}
   <details style="margin-top:12px;" open><summary style="cursor:pointer; font-weight:600; font-size:13px;">Détail mois par mois — ${esc(sc.name)}</summary>
   <div style="overflow-x:auto; margin-top:6px;"><table style="width:100%; font-size:11px; border-collapse:collapse; white-space:nowrap;"><tr style="text-align:right;"><th style="text-align:left;">Mois</th><th>Entrées</th><th>Sorties</th><th>Épargne</th><th>Autres</th><th>Flux</th><th>Trésorerie</th><th>Épargne cumulée</th><th>Net</th></tr>
   ${cur.r.rows.map(r => `<tr style="text-align:right; border-top:1px solid var(--border);"><td style="text-align:left;">${projMonthLabel(r.key)}</td><td>${fmt(r.income)}</td><td>${fmt(r.exp)}</td><td>${fmt(r.savingsC)}</td><td>${r.extra ? fmt(r.extra) : ''}</td><td>${fmt(r.flow)}</td><td style="color:${r.cash < 0 ? 'var(--accent-bad)' : 'inherit'}">${fmt(r.cash)}</td><td>${fmt(r.sav)}</td><td>${fmt(r.net)}</td></tr>`).join('')}</table></div></details>
@@ -7494,7 +7564,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 27; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 28; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;

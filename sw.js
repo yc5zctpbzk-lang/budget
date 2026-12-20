@@ -2,7 +2,7 @@
 // - the page itself: network first (you always get the latest deploy when online), cached copy when offline
 // - libraries (Chart.js, SheetJS, Firebase SDK): cached after the first online visit
 // - Firebase data requests are never cached here (Firestore handles its own offline mode)
-const VERSION = 'budget-2026-12-13-r27';
+const VERSION = 'budget-2026-12-13-r28';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'www.gstatic.com'];
 
