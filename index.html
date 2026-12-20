@@ -6678,10 +6678,12 @@ function rapBuildPlan(d) {
   const dels = (d.suppressions || []).map(t => { const f = rapFind(t, taken); if (f) taken.add(f.e); return { t, f }; });
   const gone = new Set();
   dels.forEach(x => { if (x.f) { if (x.f.e.isTransfer) rapEntries().forEach(y => { if (y.e.transferId === x.f.e.transferId) gone.add(y.e); }); else gone.add(x.f.e); } });
+  const usedTw = new Set(); // une ligne existante ne "couvre" qu'une seule ligne du fichier : deux lignes identiques voulues restent toutes deux ajoutables
   (d.ajouts || []).forEach(r => {
     const acc = rapAccId(r.compte), type = rapType(r.type), amt = rapR2(Math.abs(r.montant));
     const t0 = new Date(r.date).getTime();
-    const twin = rapEntries().find(x => !gone.has(x.e) && x.e.account === acc && x.e.type === type && rapR2(x.e.amount) === amt && Math.abs(new Date(x.e.date).getTime() - t0) <= 86400000 * 1.5);
+    const twin = rapEntries().find(x => !gone.has(x.e) && !usedTw.has(x.e) && x.e.account === acc && x.e.type === type && rapR2(x.e.amount) === amt && Math.abs(new Date(x.e.date).getTime() - t0) <= 86400000 * 1.5);
+    if (twin) usedTw.add(twin.e);
     const bad = !acc || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') || !(amt > 0);
     plan.push({ kind: 'add', row: r, checked: !twin && !bad, disabled: bad,
       text: `${fmtDateFr(r.date)} · ${esc(r.libelle || '')} · ${type === 'income' ? '+' : '−'}${fmt2(amt)} · ${esc(r.compte || '?')}${r.virement ? ' · virement' : ''}`,
@@ -8438,7 +8440,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 39; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 40; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
