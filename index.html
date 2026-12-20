@@ -200,6 +200,8 @@
   .dup-note { display: none; flex: 1 0 100%; font-size: 12px; color: #b9770e; background: rgba(237,161,0,0.12); border-radius: 8px; padding: 6px 10px; }
   #nc-overlay { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); padding: 12px; }
   #nc-overlay.show { display: flex; }
+  #bilan-print { display: none; }
+  @media print { @page { size: A4 landscape; margin: 10mm; } body.printing-bilan > *:not(#bilan-print) { display: none !important; } body.printing-bilan #bilan-print { display: block; color: #000; background: #fff; font-size: 10px; } #bilan-print table { width: 100%; border-collapse: collapse; } #bilan-print td, #bilan-print th { border-bottom: 1px solid #ccc; padding: 2px 3px; text-align: right; } #bilan-print td:first-child, #bilan-print th:first-child { text-align: left; } #bilan-print img { max-width: 48%; margin: 2px; } #bilan-print h1, #bilan-print h2 { margin: 8px 0 4px; } }
   #nc-overlay .bp-bx { background: var(--card); color: var(--text-primary); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 420px; max-height: 92vh; overflow-y: auto; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
   #nc-overlay h3 { margin: 0 0 4px; font-size: 17px; }
   #nc-overlay .bp-help { font-size: 12px; color: var(--text-secondary); margin: 0 0 12px; }
@@ -907,6 +909,11 @@
   </div>
   </details>
 
+  <details class="blk" id="blk-bilan">
+    <summary>🧾 Bilan et clôture de fin d'année</summary>
+    <div class="blk-body"><div id="bilan-root"></div></div>
+  </details>
+
   <details class="blk" id="blk-annuel">
     <summary>📅 Bilan annuel</summary>
     <div class="blk-body">
@@ -1302,6 +1309,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
+          <li><strong>Bilan et clôture de fin d'année</strong> : page Budget → « Bilan et clôture de fin d'année » : année civile, tableau poste par poste sur 12 mois (touche un montant pour corriger l'opération), 5 graphiques, liste de contrôle, « Enregistrer la clôture » (photo des soldes, de l'épargne et du patrimoine), export Excel et PDF (le PDF passe par l'impression : choisis « Enregistrer en PDF »).</li>
           <li><strong>Saisie rapide depuis l'écran d'accueil (iPhone)</strong> : l'appli s'ouvre directement sur le formulaire prérempli grâce à un lien du type <code>…/budget/?add=1&amp;amount=12,5&amp;label=Café</code> (options : <code>type</code> = expense, income ou transfer ; <code>account</code> ; <code>to</code> pour un virement ; <code>category</code> ; <code>date</code>). Dans l'app Raccourcis : nouvelle action « Demander une entrée » (type Nombre, « Montant ? »), puis « Ouvrir les URL » avec le lien et le résultat à la suite de <code>amount=</code>, puis « Ajouter à l'écran d'accueil ». Les raccourcis s'ouvrent dans Safari ; si tu utilises l'appli ajoutée à l'écran d'accueil, ses données sont séparées de Safari : connecte la synchronisation dans les deux.</li>
           <li><strong>Projet immobilier</strong> : Patrimoine → « Projet immobilier » (un seul bien) : financement et apport, travaux (payés, devis restants, bouton « payé »), loyer et charges, cash-flow, effort d'épargne, rendements, valeur moins capital restant dû, et échéances (fin du différé, première location, fin de l'engagement).</li>
           <li><strong>Projection</strong> : l'onglet « Projection » simule ton avenir (trésorerie, épargne, patrimoine net) à 12, 24, 36 ou 60 mois, avec des scénarios comparables : bien loué ou non, augmentation de salaire, fin d'un crédit, dépense ponctuelle. Elle lit ton budget mais ne modifie jamais tes pages principales. Elle contient aussi l'épargne de précaution (mois de dépenses couverts), tes objectifs d'épargne (échéance, versement mensuel nécessaire) et le rendement réel de chaque compte (taux − inflation).</li>
@@ -1740,6 +1748,7 @@ function loadHistory() {
 
 function saveHistory() {
   scheduleModifiedCheck();
+  try { setTimeout(() => { const b = document.getElementById('blk-bilan'); if (b && b.open && typeof renderBilan === 'function') renderBilan(); }, 0); } catch (e) { /* ignore */ }
   try {
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
   } catch (e) {
@@ -2927,6 +2936,7 @@ const BLOCK_RENDER = {
   'blk-prevu': () => { renderMonthLabel(); renderPayPlan(); renderPlanVsActual(); },
   'blk-graphiques': () => updateCharts(),
   'blk-annuel': () => renderAnnual(),
+  'blk-bilan': () => renderBilan(),
   'blk-credit': () => renderMortgage(),
   'blk-fiscal': () => renderTax(),
   'blk-immo': () => renderImmo(),
@@ -2936,7 +2946,7 @@ const BLOCK_RENDER = {
 
 function renderPage(page) {
   if (page === 'mois') { renderMonthLabel(); renderExpenseList(); renderPayPlan(); renderPlanVsActual(); }
-  if (page === 'budget') { updateCharts(); renderAnnual(); }
+  if (page === 'budget') { updateCharts(); renderAnnual(); if ((document.getElementById('blk-bilan') || {}).open) renderBilan(); }
   if (page === 'patrimoine') { ['blk-epargne', 'blk-credit', 'blk-immo', 'blk-fiscal', 'blk-recapitulatif'].forEach(k => BLOCK_RENDER[k]()); renderNetWorth(); }
   if (page === 'projection') renderProjection();
   if (page === 'reglages') { if (typeof renderSyncUI === 'function') renderSyncUI(); renderRestorePoints(); }
@@ -5643,7 +5653,7 @@ function addCatalogSelection(kind) {
 }
 
 function defaultImmo() { return { quotes: [], rent: '', vacancy: 5, taxeAnnual: '', pnoAnnual: '', coproAnnual: '', gestionPct: 0, deadlines: [] }; }
-function defaultTax() { return { deno: { purchaseDate: '', price: '', fees: '', surface: '', years: 9, rentStart: '', works: [] }, immo: defaultImmo() }; }
+function defaultTax() { return { deno: { purchaseDate: '', price: '', fees: '', surface: '', years: 9, rentStart: '', works: [] }, immo: defaultImmo(), closures: {} }; }
 function normalizeTax(t) {
   const d = defaultTax();
   if (!t || typeof t !== 'object') return d;
@@ -5653,7 +5663,8 @@ function normalizeTax(t) {
   const im = Object.assign(defaultImmo(), t.immo && typeof t.immo === 'object' ? t.immo : {});
   im.quotes = Array.isArray(im.quotes) ? im.quotes.filter(q => q && typeof q === 'object') : [];
   im.deadlines = Array.isArray(im.deadlines) ? im.deadlines.filter(q => q && q.date) : [];
-  return { deno: o, immo: im };
+  const cl = t.closures && typeof t.closures === 'object' ? t.closures : {};
+  return { deno: o, immo: im, closures: cl };
 }
 let taxData = defaultTax();
 let taxYear = null;
@@ -6143,6 +6154,181 @@ function handleLaunchParams() {
   const raw = String(q.get('amount') || '').replace(/\s/g, '').replace(',', '.');
   const amt = formEl('expense', 'amount');
   if (amt) { if (raw && !isNaN(parseFloat(raw))) amt.value = parseFloat(raw); try { amt.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+}
+
+// ---------- Bilan et clôture de fin d'année (année civile) ----------
+let bilanYear = null, bilanCharts = [];
+const BIL_MONTHS = ['Janv', 'Févr', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
+function bilanData(Y) {
+  const rows = {}, savingsM = Array(12).fill(0), ops = [];
+  Object.keys(history).forEach(k => (history[k] || []).forEach(e => {
+    if (!e || !e.date || e.date.slice(0, 4) !== String(Y) || isAdj(e)) return;
+    const m = Number(e.date.slice(5, 7)) - 1, amt = Number(e.amount) || 0;
+    if (e.isTransfer) {
+      if (e.savingsAccount) savingsM[m] += e.type === 'expense' ? amt : -amt;
+      return;
+    }
+    const cat = e.category || 'autre';
+    const key = e.type + ':' + cat;
+    if (!rows[key]) {
+      const it = items.find(i => i.id === cat);
+      const g = groups.find(gr => gr.items.some(i => i.id === cat));
+      rows[key] = { key, type: e.type, label: (it && it.label) || e.categoryLabel || (bucketMeta[cat] && bucketMeta[cat].label) || cat, group: e.type === 'income' ? 'Revenus' : (g ? g.title : 'Autres'), m: Array(12).fill(0), ents: Array.from({ length: 12 }, () => []) };
+    }
+    rows[key].m[m] += amt; rows[key].ents[m].push({ e, k });
+    ops.push({ e, k });
+  }));
+  const list = Object.values(rows);
+  const tot = (r) => r.m.reduce((a, b) => a + b, 0);
+  const inc = list.filter(r => r.type === 'income'), exp = list.filter(r => r.type !== 'income');
+  const income = inc.reduce((a, r) => a + tot(r), 0), expense = exp.reduce((a, r) => a + tot(r), 0), savings = savingsM.reduce((a, b) => a + b, 0);
+  const incM = Array(12).fill(0), expM = Array(12).fill(0);
+  inc.forEach(r => r.m.forEach((v, i) => { incM[i] += v; })); exp.forEach(r => r.m.forEach((v, i) => { expM[i] += v; }));
+  return { rows: list, inc, exp, tot, income, expense, savings, savingsM, incM, expM, ops };
+}
+function bilanChecks(Y, D) {
+  const out = [];
+  const empty = []; for (let i = 0; i < 12; i++) if (!D.incM[i] && !D.expM[i]) empty.push(BIL_MONTHS[i]);
+  out.push([!empty.length, empty.length ? 'Mois sans opération : ' + empty.join(', ') : 'Les 12 mois contiennent des opérations']);
+  const noAcc = D.ops.filter(o => !o.e.account).length;
+  out.push([!noAcc, noAcc ? noAcc + ' opération(s) sans compte précisé' : 'Toutes les opérations ont un compte']);
+  const autre = D.ops.filter(o => (o.e.category || 'autre') === 'autre').length;
+  out.push([!autre, autre ? autre + ' opération(s) dans « Autre » (à classer si possible)' : 'Aucune opération dans « Autre »']);
+  const seen = {}; let dups = 0;
+  D.ops.forEach(o => { const kk = [o.e.date, o.e.type, Math.round((o.e.amount || 0) * 100), normTxt(o.e.label), o.e.account || ''].join('|'); if (seen[kk]) dups++; seen[kk] = 1; });
+  out.push([!dups, dups ? dups + ' doublon(s) possible(s) : utilise « Détecter les doublons » (page Mois)' : 'Aucun doublon détecté']);
+  const bp = Object.keys(balancePoints).filter(d => d.slice(0, 4) === String(Y) && Object.keys(balancePoints[d] || {}).length).sort().pop();
+  out.push([!!bp && bp >= Y + '-11-01', bp ? 'Dernier point sur les comptes : ' + fmtDateFr(bp) : 'Aucun point sur les comptes en ' + Y]);
+  const snap = savingsHistory.some(x => x.date >= Y + '-12-01' && x.date <= Y + '-12-31');
+  out.push([snap, snap ? 'Relevé d\'épargne de décembre saisi' : 'Pas de relevé d\'épargne en décembre (Patrimoine → Épargne)']);
+  return out;
+}
+function bilanSnapshot(Y, D) {
+  const end = Y + '-12-31', per = getPeriodKey(end, cycleStartDay);
+  const accounts = checkingAccounts.map(a => ({ id: a.id, label: a.label, balance: getAccountOpening(a.id, per) + computeAccountNet(a.id, per).net }));
+  const savingsTotal = estimatedSavingsAt(end), crd = mortgageCrdAt(end), prop = Number(mortgage.propertyValue) || 0;
+  const cash = accounts.reduce((a, x) => a + x.balance, 0);
+  return { year: Y, savedAt: localToday(), income: D.income, expense: D.expense, savings: D.savings, accounts, savingsTotal, crd, property: prop, netWorth: cash + savingsTotal + prop - crd };
+}
+function bilanSetYear(d) { bilanYear += d; renderBilan(); }
+function bilanSaveClosure() {
+  const Y = bilanYear, D = bilanData(Y);
+  const prev = taxData.closures[Y];
+  if (prev && !confirm('Une clôture ' + Y + ' existe (' + fmtDateFr(prev.savedAt) + '). La remplacer par l\'état actuel ?')) return;
+  taxData.closures[Y] = bilanSnapshot(Y, D); saveTax(); renderBilan();
+  showToast('Clôture ' + Y + ' enregistrée.');
+}
+function bilanCell(key, m) {
+  const D = bilanData(bilanYear), r = D.rows.find(x => x.key === key); if (!r) return;
+  let ov = document.getElementById('nc-overlay');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'nc-overlay'; ov.className = 'bp-ov'; ov.innerHTML = '<div class="bp-bx" role="dialog" aria-modal="true"></div>'; document.body.appendChild(ov); }
+  ov.onclick = (ev) => { if (ev.target === ov) ov.classList.remove('show'); };
+  const list = r.ents[m].slice().sort((a, b) => a.e.date.localeCompare(b.e.date));
+  ov._select = null;
+  ov.firstChild.innerHTML = `<h3>${esc(r.label)} — ${BIL_MONTHS[m]} ${bilanYear}</h3><p class="bp-help">Corrige ici une erreur de saisie : ✏️ modifie, ✕ supprime (annulable).</p>` +
+    (list.length ? list.map((o, i) => `<div style="display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:13px; padding:5px 0; border-bottom:1px solid var(--border);"><span>${esc(fmtDateFr(o.e.date))} · ${esc(o.e.label || '')}</span><span>${fmt2(Number(o.e.amount) || 0)} <button type="button" class="export-btn" style="padding:2px 8px;" onclick="bilanEdit('${esc(key)}',${m},${i})">✏️</button> <button type="button" class="export-btn" style="padding:2px 8px;" onclick="bilanDel('${esc(key)}',${m},${i})">✕</button></span></div>`).join('') : '<p style="font-size:13px;">Plus aucune opération.</p>') +
+    `<div class="bp-actions"><button type="button" class="export-btn" onclick="document.getElementById('nc-overlay').classList.remove('show')">Fermer</button></div>`;
+  ov.classList.add('show');
+}
+function bilanOp(key, m, i) {
+  const r = bilanData(bilanYear).rows.find(x => x.key === key);
+  return r ? r.ents[m].slice().sort((a, b) => a.e.date.localeCompare(b.e.date))[i] : null;
+}
+function bilanEdit(key, m, i) {
+  const o = bilanOp(key, m, i); if (!o) return;
+  document.getElementById('nc-overlay').classList.remove('show');
+  openQuickSheet(); startEditExpense(o.e, o.k, 'expense');
+}
+function bilanDel(key, m, i) {
+  const o = bilanOp(key, m, i); if (!o) return;
+  deleteEntryWithUndo(o.e, { month: o.k });
+  setTimeout(() => { renderBilan(); bilanCell(key, m); }, 20);
+}
+function renderBilan() {
+  const root = document.getElementById('bilan-root');
+  if (!root) return;
+  const thisY = Number(localToday().slice(0, 4));
+  if (!bilanYear) bilanYear = thisY;
+  const Y = bilanYear, D = bilanData(Y), P = bilanData(Y - 1);
+  const checks = bilanChecks(Y, D), clo = taxData.closures[Y];
+  const net = D.income - D.expense;
+  const rate = D.income > 0 ? D.savings / D.income * 100 : 0;
+  const dlt = (a, b) => b ? ` <span style="font-size:11px; color:var(--text-secondary);">(${a >= b ? '+' : ''}${Math.round((a - b) / b * 100)} % vs ${Y - 1})</span>` : '';
+  const metric = (l, v, extra, col) => `<div class="metric"><p class="label">${l}</p><p class="value"${col ? ` style="color:${col};"` : ''}>${v}</p>${extra ? `<p style="font-size:11px; margin:2px 0 0;">${extra}</p>` : ''}</div>`;
+  let h = `<div class="month-selector period-mini"><button type="button" onclick="bilanSetYear(-1)" aria-label="Année précédente">‹</button><span>${Y}</span><button type="button" onclick="bilanSetYear(1)" aria-label="Année suivante">›</button></div>
+  <p class="sync-help" style="margin:0 0 10px;">Année civile (1er janvier → 31 décembre), calculée sur la <strong>date</strong> de chaque opération. Les ajustements de solde et les virements entre comptes sont exclus ; les versements vers l'épargne sont comptés à part.</p>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"><button type="button" class="export-btn" onclick="bilanExportXlsx()">⬇️ Excel</button><button type="button" class="export-btn" onclick="bilanExportPdf()">🖨️ PDF</button></div>
+  <div class="metrics" style="margin-bottom:14px;">${metric('Revenus', fmt(D.income) + dlt(D.income, P.income), '', 'var(--accent-good)')}${metric('Dépenses', fmt(D.expense) + dlt(D.expense, P.expense), '', 'var(--accent-bad)')}${metric('Épargne versée', fmt(D.savings), 'Taux d\'épargne ' + rate.toFixed(1).replace('.', ',') + ' %')}${metric('Résultat (revenus − dépenses)', fmt(net), 'Moyenne dépenses ' + fmt(D.expense / 12) + '/mois', net < 0 ? 'var(--accent-bad)' : '')}</div>
+  <div class="chart-container" style="height:220px;"><canvas id="bil-c1"></canvas></div>
+  <div class="chart-container" style="height:240px;"><canvas id="bil-c2"></canvas></div>
+  <div class="chart-container" style="height:260px;"><canvas id="bil-c3"></canvas></div>
+  <div class="chart-container" style="height:220px;"><canvas id="bil-c4"></canvas></div>
+  <div class="chart-container" style="height:220px;"><canvas id="bil-c5"></canvas></div>
+  <h3 style="margin:14px 0 4px; font-size:15px;">Poste par poste</h3><p class="sync-help" style="margin:0 0 6px;">Touche un montant pour voir les opérations du mois et corriger une erreur.</p>`;
+  const tbl = (title, list, color) => {
+    if (!list.length) return '';
+    const groupsList = Array.from(new Set(list.map(r => r.group)));
+    let t = `<div style="overflow-x:auto; margin-bottom:10px;"><table style="width:100%; font-size:11px; border-collapse:collapse; white-space:nowrap;"><tr style="text-align:right;"><th style="text-align:left; position:sticky; left:0; background:var(--card);">${title}</th>${BIL_MONTHS.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr>`;
+    groupsList.forEach(g => {
+      const rs = list.filter(r => r.group === g).sort((a, b) => D.tot(b) - D.tot(a));
+      if (groupsList.length > 1 || title !== 'Revenus') t += `<tr><td colspan="14" style="font-weight:700; padding-top:6px;">${esc(g)}</td></tr>`;
+      rs.forEach(r => { t += `<tr style="text-align:right; border-top:1px solid var(--border);"><td style="text-align:left; position:sticky; left:0; background:var(--card);">${esc(r.label)}</td>${r.m.map((v, i) => `<td>${v ? `<a href="#" onclick="bilanCell('${esc(r.key)}',${i}); return false;" style="color:inherit;">${Math.round(v).toLocaleString('fr-FR')}</a>` : ''}</td>`).join('')}<td style="font-weight:700;">${fmt(D.tot(r))}</td></tr>`; });
+    });
+    const mt = Array(12).fill(0); list.forEach(r => r.m.forEach((v, i) => { mt[i] += v; }));
+    t += `<tr style="text-align:right; border-top:2px solid var(--border); font-weight:700; color:${color};"><td style="text-align:left; position:sticky; left:0; background:var(--card);">Total</td>${mt.map(v => `<td>${Math.round(v).toLocaleString('fr-FR')}</td>`).join('')}<td>${fmt(mt.reduce((a, b) => a + b, 0))}</td></tr></table></div>`;
+    return t;
+  };
+  h += tbl('Revenus', D.inc, 'var(--accent-good)') + tbl('Dépenses', D.exp, 'var(--accent-bad)');
+  h += `<div style="overflow-x:auto; margin-bottom:10px;"><table style="width:100%; font-size:11px; border-collapse:collapse; white-space:nowrap;"><tr style="text-align:right;"><td style="text-align:left; position:sticky; left:0; background:var(--card);">Versé à l'épargne</td>${D.savingsM.map(v => `<td>${v ? Math.round(v).toLocaleString('fr-FR') : ''}</td>`).join('')}<td style="font-weight:700;">${fmt(D.savings)}</td></tr></table></div>`;
+  h += `<h3 style="margin:14px 0 6px; font-size:15px;">Liste de clôture</h3>${checks.map(c => `<div style="font-size:13px; padding:3px 0;">${c[0] ? '✅' : '⚠️'} ${esc(c[1])}</div>`).join('')}
+  <div style="margin-top:10px;"><button type="button" class="export-btn" onclick="bilanSaveClosure()" style="background:var(--accent); color:#fff;">📌 ${clo ? 'Mettre à jour la clôture' : 'Enregistrer la clôture'} ${Y}</button></div>`;
+  if (clo) h += `<div class="bp-row" style="margin-top:8px; font-size:13px; line-height:1.6;"><strong>Clôture ${Y}</strong> enregistrée le ${esc(fmtDateFr(clo.savedAt))}<br>Revenus ${fmt(clo.income)} · Dépenses ${fmt(clo.expense)} · Épargne versée ${fmt(clo.savings)}<br>${clo.accounts.map(a => esc(a.label) + ' : ' + fmt(a.balance)).join(' · ')}<br>Épargne estimée ${fmt(clo.savingsTotal)}${clo.crd ? ' · Capital restant dû ' + fmt(clo.crd) : ''} · <strong>Patrimoine net ${fmt(clo.netWorth)}</strong></div>`;
+  root.innerHTML = h;
+  bilanCharts.forEach(c => { try { c.destroy(); } catch (e) { /* ignore */ } }); bilanCharts = [];
+  if (typeof Chart === 'undefined') return;
+  const mk = (id, cfg) => { const c = document.getElementById(id); if (c && c.offsetParent !== null || c) { try { bilanCharts.push(new Chart(c, cfg)); } catch (e) { console.warn(e); } } };
+  const opt = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
+  mk('bil-c1', { type: 'bar', data: { labels: BIL_MONTHS, datasets: [{ label: 'Revenus', data: D.incM.map(Math.round), backgroundColor: '#2e9e5b' }, { label: 'Dépenses', data: D.expM.map(Math.round), backgroundColor: '#c0392b' }] }, options: Object.assign({}, opt, { plugins: { legend: { position: 'bottom' }, title: { display: true, text: 'Revenus et dépenses par mois' } } }) });
+  const byGroup = {}; D.exp.forEach(r => { byGroup[r.group] = (byGroup[r.group] || 0) + D.tot(r); });
+  const gk = Object.keys(byGroup).sort((a, b) => byGroup[b] - byGroup[a]);
+  const pal = ['#2e7bd6', '#e8873a', '#2e9e5b', '#9b59b6', '#c0392b', '#16a085', '#f1c40f', '#7f8c8d', '#e84393', '#34495e'];
+  mk('bil-c2', { type: 'doughnut', data: { labels: gk, datasets: [{ data: gk.map(k => Math.round(byGroup[k])), backgroundColor: gk.map((k, i) => pal[i % pal.length]) }] }, options: Object.assign({}, opt, { plugins: { legend: { position: 'bottom' }, title: { display: true, text: 'Dépenses par groupe' } } }) });
+  const top = D.exp.slice().sort((a, b) => D.tot(b) - D.tot(a)).slice(0, 10);
+  mk('bil-c3', { type: 'bar', data: { labels: top.map(r => r.label), datasets: [{ label: 'Dépenses de l\'année', data: top.map(r => Math.round(D.tot(r))), backgroundColor: '#e8873a' }] }, options: Object.assign({}, opt, { indexAxis: 'y', plugins: { legend: { display: false }, title: { display: true, text: '10 plus gros postes' } } }) });
+  let cum = 0; const cumData = D.incM.map((v, i) => Math.round(cum += v - D.expM[i] - D.savingsM[i]));
+  mk('bil-c4', { type: 'line', data: { labels: BIL_MONTHS, datasets: [{ label: 'Solde cumulé (revenus − dépenses − épargne)', data: cumData, borderColor: '#2e7bd6', pointRadius: 2, tension: 0.2 }] }, options: Object.assign({}, opt, { plugins: { legend: { position: 'bottom' }, title: { display: true, text: 'Solde cumulé de l\'année' } } }) });
+  const savEnd = BIL_MONTHS.map((m, i) => { const d = new Date(Y, i + 1, 0); const iso = Y + '-' + String(i + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return Math.round(estimatedSavingsAt(iso)); });
+  mk('bil-c5', { type: 'line', data: { labels: BIL_MONTHS, datasets: [{ label: 'Épargne estimée en fin de mois', data: savEnd, borderColor: '#2e9e5b', pointRadius: 2, tension: 0.2 }] }, options: Object.assign({}, opt, { plugins: { legend: { position: 'bottom' }, title: { display: true, text: 'Épargne estimée' } } }) });
+}
+function bilanExportXlsx() {
+  if (typeof XLSX === 'undefined') { alert('La bibliothèque Excel n\'a pas pu se charger (connexion internet nécessaire au premier usage).'); return; }
+  const Y = bilanYear, D = bilanData(Y), wb = XLSX.utils.book_new();
+  const r2 = (x) => Math.round(x * 100) / 100;
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Bilan ' + Y], [], ['Revenus', r2(D.income)], ['Dépenses', r2(D.expense)], ['Épargne versée', r2(D.savings)], ['Résultat (revenus − dépenses)', r2(D.income - D.expense)], ['Taux d\'épargne (%)', D.income ? r2(D.savings / D.income * 100) : 0]]), 'Synthèse');
+  const head = ['Type', 'Groupe', 'Poste', ...BIL_MONTHS, 'Total'];
+  const pr = [head];
+  D.inc.concat(D.exp).forEach(r => pr.push([r.type === 'income' ? 'Revenu' : 'Dépense', r.group, r.label, ...r.m.map(r2), r2(D.tot(r))]));
+  pr.push(['Épargne', '', 'Versé à l\'épargne', ...D.savingsM.map(r2), r2(D.savings)]);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pr), 'Postes par mois');
+  const ops = [['Date', 'Type', 'Poste', 'Libellé', 'Compte', 'Montant']];
+  D.ops.slice().sort((a, b) => a.e.date.localeCompare(b.e.date)).forEach(o => ops.push([o.e.date, o.e.type === 'income' ? 'Recette' : 'Dépense', o.e.categoryLabel || o.e.category || '', o.e.label || '', o.e.accountLabel || o.e.account || '', r2(Number(o.e.amount) || 0)]));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ops), 'Opérations');
+  const clo = taxData.closures[Y];
+  if (clo) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Clôture ' + Y, 'enregistrée le ' + clo.savedAt], [], ...clo.accounts.map(a => [a.label, r2(a.balance)]), ['Épargne estimée', r2(clo.savingsTotal)], ['Capital restant dû', r2(clo.crd)], ['Valeur du bien', r2(clo.property)], ['Patrimoine net', r2(clo.netWorth)]]), 'Clôture');
+  XLSX.writeFile(wb, 'bilan-' + Y + '.xlsx');
+}
+function bilanExportPdf() {
+  const Y = bilanYear, D = bilanData(Y), clo = taxData.closures[Y];
+  let box = document.getElementById('bilan-print');
+  if (!box) { box = document.createElement('div'); box.id = 'bilan-print'; document.body.appendChild(box); }
+  const row = (r) => `<tr><td>${esc(r.label)}</td>${r.m.map(v => `<td>${v ? Math.round(v).toLocaleString('fr-FR') : ''}</td>`).join('')}<td><strong>${Math.round(D.tot(r)).toLocaleString('fr-FR')}</strong></td></tr>`;
+  const table = (title, list) => list.length ? `<h2>${title}</h2><table><tr><th>Poste</th>${BIL_MONTHS.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr>${list.slice().sort((a, b) => a.group.localeCompare(b.group) || D.tot(b) - D.tot(a)).map(row).join('')}</table>` : '';
+  const imgs = bilanCharts.map(c => { try { return `<img src="${c.canvas.toDataURL('image/png')}">`; } catch (e) { return ''; } }).join('');
+  box.innerHTML = `<h1>Bilan ${Y}</h1><p>Revenus <strong>${fmt(D.income)}</strong> · Dépenses <strong>${fmt(D.expense)}</strong> · Épargne versée <strong>${fmt(D.savings)}</strong> · Résultat <strong>${fmt(D.income - D.expense)}</strong></p>${imgs}${table('Revenus', D.inc)}${table('Dépenses', D.exp)}<h2>Clôture</h2>${bilanChecks(Y, D).map(c => `<div>${c[0] ? '✔' : '⚠'} ${esc(c[1])}</div>`).join('')}${clo ? `<p>Clôture enregistrée le ${esc(fmtDateFr(clo.savedAt))} : ${clo.accounts.map(a => esc(a.label) + ' ' + fmt(a.balance)).join(' · ')} · épargne ${fmt(clo.savingsTotal)} · patrimoine net <strong>${fmt(clo.netWorth)}</strong></p>` : ''}`;
+  document.body.classList.add('printing-bilan');
+  const done = () => { document.body.classList.remove('printing-bilan'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  try { window.print(); } catch (e) { done(); alert('Impression indisponible.'); }
 }
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -7709,7 +7895,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 31; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 32; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
