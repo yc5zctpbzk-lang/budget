@@ -1298,6 +1298,7 @@
           <li><strong>Un bloc par compte</strong> (page Mois) (Fortuneo, BNP, Boursorama…) : solde de départ, entrées, sorties, solde de fin. Les comptes se gèrent dans Patrimoine → « Mes comptes & rapprochement ».</li>
           <li><strong>🔗 Banque liée d'un compte d'épargne</strong> : dans Patrimoine → « Intérêts et plafonds », chaque compte d'épargne peut être rattaché à un compte courant (ex. LDDS ↔ BNP). Deux boutons « Verser depuis… » et « Retirer vers… » ouvrent alors le formulaire de virement déjà rempli ; il ne reste que le montant à saisir.</li>
           <li><strong>Catalogue et fiscalité</strong> : dans « ➕ Nouvelle catégorie… », « Choisir dans la liste standard » ajoute des postes classiques à ton Budget. Chaque catégorie peut porter un repère fiscal (pension alimentaire, dons, loyers, taxe foncière…). Patrimoine → « Fiscalité et bien (Denormandie) » regroupe tout par année civile, calcule le résultat foncier (location nue) et suit l'opération Denormandie (part des travaux, réduction estimée).</li>
+          <li><strong>Saisie rapide depuis l'écran d'accueil (iPhone)</strong> : l'appli s'ouvre directement sur le formulaire prérempli grâce à un lien du type <code>…/budget/?add=1&amp;amount=12,5&amp;label=Café</code> (options : <code>type</code> = expense, income ou transfer ; <code>account</code> ; <code>to</code> pour un virement ; <code>category</code> ; <code>date</code>). Dans l'app Raccourcis : nouvelle action « Demander une entrée » (type Nombre, « Montant ? »), puis « Ouvrir les URL » avec le lien et le résultat à la suite de <code>amount=</code>, puis « Ajouter à l'écran d'accueil ». Les raccourcis s'ouvrent dans Safari ; si tu utilises l'appli ajoutée à l'écran d'accueil, ses données sont séparées de Safari : connecte la synchronisation dans les deux.</li>
           <li><strong>Projet immobilier</strong> : Patrimoine → « Projet immobilier » (un seul bien) : financement et apport, travaux (payés, devis restants, bouton « payé »), loyer et charges, cash-flow, effort d'épargne, rendements, valeur moins capital restant dû, et échéances (fin du différé, première location, fin de l'engagement).</li>
           <li><strong>Projection</strong> : l'onglet « Projection » simule ton avenir (trésorerie, épargne, patrimoine net) à 12, 24, 36 ou 60 mois, avec des scénarios comparables : bien loué ou non, augmentation de salaire, fin d'un crédit, dépense ponctuelle. Elle lit ton budget mais ne modifie jamais tes pages principales. Elle contient aussi l'épargne de précaution (mois de dépenses couverts), tes objectifs d'épargne (échéance, versement mensuel nécessaire) et le rendement réel de chaque compte (taux − inflation).</li>
           <li><strong>Saisie unique</strong> : une seule fenêtre de saisie pour toutes les opérations. Dans chaque bloc de compte, « Ajouter une opération » (et le ✏️ d'une ligne) ouvre cette fenêtre avec le compte déjà choisi. « Ajouter et continuer » enregistre sans fermer.</li>
@@ -6102,6 +6103,37 @@ function renderImmo() {
   h += `<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px;"><input type="text" id="id-label" placeholder="Échéance (ex : livraison cuisine)"><input type="date" id="id-date"></div><button type="button" class="export-btn" onclick="addImmoDeadline()" style="margin-top:6px;">➕ Ajouter une échéance</button>`;
   root.innerHTML = h;
 }
+
+// ---------- ouverture par lien : ?add=1&amount=12,5&label=Café&type=expense&account=bnp&category=courses&date=2026-12-20 ----------
+// (utilisé par un Raccourci iPhone pour saisir une opération depuis l'écran d'accueil)
+const launchParamsPending = (() => { try { return new URLSearchParams(location.search).has('add'); } catch (e) { return false; } })();
+function handleLaunchParams() {
+  let q;
+  try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  if (!q.has('add')) return;
+  try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+  showPage('mois');
+  openQuickSheet();
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const type = ['expense', 'income', 'transfer'].includes(q.get('type')) ? q.get('type') : 'expense';
+  const set = (suffix, v) => { const el = formEl('expense', suffix); if (el && v !== null && v !== undefined && v !== '') el.value = v; };
+  set('type', type);
+  if (typeof toggleTransferFields === 'function') toggleTransferFields('expense');
+  const findOpt = (suffix, wanted) => {
+    const el = formEl('expense', suffix); if (!el || !wanted) return;
+    const w = norm(wanted);
+    const o = Array.from(el.options).find(x => norm(x.value) === w) || Array.from(el.options).find(x => norm(x.textContent).replace(/^[^a-z0-9]+/, '') === w || norm(x.textContent).indexOf(w) >= 0);
+    if (o) el.value = o.value;
+  };
+  findOpt('account', q.get('account'));
+  if (type === 'transfer') findOpt('to-account', q.get('to'));
+  else findOpt('category', q.get('category'));
+  set('label', q.get('label'));
+  if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('date') || '')) set('date', q.get('date'));
+  const raw = String(q.get('amount') || '').replace(/\s/g, '').replace(',', '.');
+  const amt = formEl('expense', 'amount');
+  if (amt) { if (raw && !isNaN(parseFloat(raw))) amt.value = parseFloat(raw); try { amt.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+}
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function dupCheck(form) {
@@ -7667,7 +7699,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 29; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 30; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -9223,7 +9255,8 @@ document.addEventListener('DOMContentLoaded', () => {
   createRestorePoint('Sauvegarde automatique du jour', { minAgeHours: 20 });
   syncBoot();
   setTimeout(maybeAutoPost, 600);
-  setTimeout(() => { try { showBalanceReminder(); } catch (e) { console.warn(e); } }, 900);
+  setTimeout(() => { try { if (!launchParamsPending) showBalanceReminder(); } catch (e) { console.warn(e); } }, 900);
+  setTimeout(() => { try { handleLaunchParams(); } catch (e) { console.warn(e); } }, 450);
 
 
   document.getElementById('cycle-start-day-input').addEventListener('input', () => {
