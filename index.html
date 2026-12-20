@@ -1263,6 +1263,7 @@
           <label class="export-btn">🏦 Relevé bancaire (CSV)<input type="file" id="import-bank-input" accept=".csv,.txt,text/csv,text/plain" style="display:none;" onchange="importBankFile(this)"></label>
           <label class="export-btn sync-secondary">📊 Excel (.xlsx)<input type="file" id="import-file-input" accept=".xlsx" style="display:none;" onchange="importXlsx(event)"></label>
           <label class="export-btn sync-secondary">🌐 Copie HTML<input type="file" id="import-html-input" accept=".html,.htm" style="display:none;" onchange="importStandaloneHtml(event)"></label>
+          <label class="export-btn sync-secondary">🛠️ Fichier de rapprochement<input type="file" id="import-rap-input" accept=".json,application/json" style="display:none;" onchange="importRapprochement(this)"></label>
           <label class="export-btn sync-secondary">📄 CSV de l'appli<input type="file" id="import-csv-input" accept=".csv" style="display:none;" onchange="importCSV(event)"></label>
           <label class="export-btn sync-secondary">🔑 Fichier de config synchro<input type="file" id="sync-config-file" accept=".json,application/json,text/plain,.txt" style="display:none;" onchange="syncImportConfigFile(this)"></label>
         </div>
@@ -1449,6 +1450,29 @@
       </div>
       <div id="bank-rows"></div>
       <button type="button" class="export-btn" id="bank-import-btn" onclick="bankDoImport()" style="width:100%; padding:14px; font-size:16px; margin-top:12px;">Importer</button>
+    </div>
+  </div>
+  <div id="rap-sheet" class="qa-sheet" aria-hidden="true">
+    <div class="qa-backdrop" onclick="closeRapSheet()"></div>
+    <div class="qa-panel bank-panel" role="dialog" aria-modal="true" aria-labelledby="rap-title">
+      <div class="qa-grabber"></div>
+      <div class="qa-head">
+        <h3 id="rap-title">Fichier de rapprochement</h3>
+        <button type="button" class="qa-close" onclick="closeRapSheet()" aria-label="Fermer">✕</button>
+      </div>
+      <p class="sync-help" id="rap-info" style="margin:0 0 10px;"></p>
+      <label class="sync-field" for="rap-mode" style="margin-top:0;">Doublons et erreurs</label>
+      <select id="rap-mode" class="sync-input" onchange="renderRapRows()">
+        <option value="apply">Les supprimer (ce que tu as coché)</option>
+        <option value="flag">Seulement les signaler (rien n'est supprimé)</option>
+      </select>
+      <div class="bank-tools">
+        <button type="button" class="export-btn sync-secondary" onclick="rapSelectAll(true)">Tout cocher</button>
+        <button type="button" class="export-btn sync-secondary" onclick="rapSelectAll(false)">Tout décocher</button>
+        <span id="rap-count" class="sync-help"></span>
+      </div>
+      <div id="rap-rows"></div>
+      <button type="button" class="export-btn" id="rap-go" onclick="rapApply()" style="width:100%; padding:14px; font-size:16px; margin-top:12px;">Appliquer</button>
     </div>
   </div>
   <div id="credit-del-sheet" class="qa-sheet" aria-hidden="true">
@@ -6600,6 +6624,236 @@ function renderCatChips() {
   box.querySelectorAll('button').forEach(b => { b.onclick = () => { sel.value = b.dataset.c; sel.dataset.last = b.dataset.c; renderCatChips(); }; });
 }
 document.addEventListener('change', (e) => { if (e.target && e.target.id === 'expense-category') { try { renderCatChips(); } catch (x) { /* ignore */ } } });
+// ---------- fichier de rapprochement : ajouts, suppressions, corrections, soldes d'ouverture ----------
+// Un fichier .json (format « budget-rapprochement-v1 ») décrit ce qu'il faut ajouter, supprimer ou corriger.
+// Rien n'est appliqué sans un aperçu : chaque ligne se coche/décoche, les doublons sont signalés, un point de restauration est créé avant.
+let rapPlan = [];
+const rapR2 = (x) => Math.round(Number(x) * 100) / 100;
+function rapAccId(name) {
+  if (!name) return null;
+  const n = normTxt(name);
+  const a = checkingAccounts.find(a => normTxt(a.label) === n || normTxt(a.id) === n);
+  return a ? a.id : null;
+}
+function rapAccLabel(id) { const a = checkingAccounts.find(a => a.id === id); return a ? a.label : (id || '—'); }
+function rapEntries() { const o = []; Object.keys(history).forEach(m => (history[m] || []).forEach(e => o.push({ m, e }))); return o; }
+function rapType(t) { return /^rec|^inc/i.test(t || '') ? 'income' : 'expense'; }
+function rapFind(t, taken) {
+  const acc = rapAccId(t.compte), amt = rapR2(Math.abs(t.montant)), lab = normTxt(t.libelle);
+  return rapEntries().find(x => !taken.has(x.e)
+    && rapR2(x.e.amount) === amt
+    && (!acc || x.e.account === acc)
+    && (!t.date || x.e.date === t.date)
+    && (!lab || normTxt(x.e.label).includes(lab))
+    && (!t.type || x.e.type === rapType(t.type))
+    && (!t.categorie || x.e.category === t.categorie || normTxt(x.e.categoryLabel || getCategoryLabel(x.e.category)) === normTxt(t.categorie))
+    && (!t.epargne || x.e.savingsAccount === t.epargne)) || null;
+}
+function rapBuildEntry(r, tidMap) {
+  const acc = rapAccId(r.compte);
+  const type = rapType(r.type);
+  const catLabel = r.categorie || '';
+  const item = catLabel ? items.find(it => normTxt(it.label) === normTxt(catLabel) || it.id === catLabel) : null;
+  const bKey = catLabel ? Object.keys(bucketMeta).find(k => normTxt(bucketMeta[k].label) === normTxt(catLabel)) : null;
+  const category = item ? item.id : (bKey || 'autre');
+  const e = {
+    date: r.date, category, categoryLabel: catLabel || getCategoryLabel(category),
+    bucket: item ? (item.bucket || 'autre') : (bKey || 'autre'),
+    label: r.libelle || '', amount: rapR2(Math.abs(r.montant)), type,
+    account: acc, accountLabel: acc ? rapAccLabel(acc) : (r.compte || null)
+  };
+  if (r.virement) {
+    e.isTransfer = true;
+    e.transferId = tidMap[r.virement] || (tidMap[r.virement] = newTransferId());
+    e.category = 'virement'; e.categoryLabel = 'Virement'; e.bucket = 'virement';
+    if (r.epargne) { e.savingsAccount = r.epargne; e.savingsAccountLabel = savingsLabelById(r.epargne); }
+  }
+  return e;
+}
+function rapDesc(e) {
+  return `${fmtDateFr(e.date)} · ${esc(e.label || 'sans libellé')} · ${e.type === 'income' ? '+' : '−'}${fmt2(e.amount)} · ${esc(rapAccLabel(e.account))}`;
+}
+function rapBuildPlan(d) {
+  const plan = [], taken = new Set();
+  const dels = (d.suppressions || []).map(t => { const f = rapFind(t, taken); if (f) taken.add(f.e); return { t, f }; });
+  const gone = new Set();
+  dels.forEach(x => { if (x.f) { if (x.f.e.isTransfer) rapEntries().forEach(y => { if (y.e.transferId === x.f.e.transferId) gone.add(y.e); }); else gone.add(x.f.e); } });
+  (d.ajouts || []).forEach(r => {
+    const acc = rapAccId(r.compte), type = rapType(r.type), amt = rapR2(Math.abs(r.montant));
+    const t0 = new Date(r.date).getTime();
+    const twin = rapEntries().find(x => !gone.has(x.e) && x.e.account === acc && x.e.type === type && rapR2(x.e.amount) === amt && Math.abs(new Date(x.e.date).getTime() - t0) <= 86400000 * 1.5);
+    const bad = !acc || !/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') || !(amt > 0);
+    plan.push({ kind: 'add', row: r, checked: !twin && !bad, disabled: bad,
+      text: `${fmtDateFr(r.date)} · ${esc(r.libelle || '')} · ${type === 'income' ? '+' : '−'}${fmt2(amt)} · ${esc(r.compte || '?')}${r.virement ? ' · virement' : ''}`,
+      note: bad ? 'Ligne illisible (compte ou date inconnus).' : (twin ? `⚠️ Déjà présent : « ${twin.e.label} » du ${fmtDateFr(twin.e.date)}. Décoché par défaut.` : '') });
+  });
+  dels.forEach(({ t, f }) => {
+    plan.push({ kind: 'del', t, found: f, checked: !!f, disabled: !f,
+      text: f ? rapDesc(f.e) + (f.e.isTransfer ? ' · virement (les 2 lignes)' : '') : `${esc(t.libelle || '')} ${fmt2(Math.abs(t.montant))} · ${esc(t.compte || '')}`,
+      note: f ? (t.raison ? esc(t.raison) : '') : 'Introuvable (déjà supprimé ou modifié ?).' });
+  });
+  (d.modifications || []).forEach(m => {
+    const f = rapFind(m.cible || {}, taken);
+    const ch = m.changements || {};
+    const parts = [];
+    const done = f && (!ch.date || f.e.date === ch.date) && (ch.montant == null || rapR2(f.e.amount) === rapR2(Math.abs(ch.montant)))
+      && (!ch.categorie || f.e.category === ch.categorie || normTxt(f.e.categoryLabel || getCategoryLabel(f.e.category)) === normTxt(ch.categorie))
+      && (!ch.libelle || f.e.label === ch.libelle) && (!ch.compte || f.e.account === rapAccId(ch.compte));
+    if (f && !done) {
+      if (ch.date) parts.push(`date ${fmtDateFr(f.e.date)} → ${fmtDateFr(ch.date)}`);
+      if (ch.montant != null) parts.push(`montant ${fmt2(f.e.amount)} → ${fmt2(Math.abs(ch.montant))}`);
+      if (ch.categorie) parts.push(`catégorie ${esc(f.e.categoryLabel || getCategoryLabel(f.e.category))} → ${esc(ch.categorie)}`);
+      if (ch.libelle) parts.push(`libellé → ${esc(ch.libelle)}`);
+      if (ch.compte) parts.push(`compte ${esc(rapAccLabel(f.e.account))} → ${esc(ch.compte)}`);
+    }
+    plan.push({ kind: 'edit', f, ch, checked: !!f && !done, disabled: !f || done,
+      text: f ? rapDesc(f.e) : `${esc((m.cible || {}).libelle || '')} ${fmt2(Math.abs((m.cible || {}).montant || 0))}`,
+      note: done ? 'Déjà corrigé.' : (f ? (parts.join(' · ') + (m.raison ? ' — ' + esc(m.raison) : '')) : 'Introuvable (déjà corrigé ?).') });
+  });
+  (d.ouvertures || []).forEach(o => {
+    const id = rapAccId(o.compte);
+    const old = id && accountOpeningBalances[id] ? accountOpeningBalances[id][o.periode] : undefined;
+    const same = id && ((o.valeur == null && old === undefined) || (o.valeur != null && old !== undefined && rapR2(old) === rapR2(o.valeur)));
+    plan.push({ kind: 'open', id, o, checked: !!id && !same, disabled: !id || same,
+      text: `Solde d'ouverture ${esc(rapAccLabel(id))} · période ${esc(o.periode)}`,
+      note: (old === undefined ? 'automatique' : fmt2(old)) + ' → ' + (o.valeur == null ? 'automatique (supprime la valeur saisie)' : fmt2(o.valeur)) + (same ? ' (déjà fait)' : '') + (o.raison ? ' — ' + esc(o.raison) : '') });
+  });
+  (d.ignorer_recurrence || []).forEach(s => {
+    const r = recurring.find(x => normTxt(x.label) === normTxt(s.libelle));
+    const done = r && (r.skips || []).indexOf(s.periode) > -1;
+    plan.push({ kind: 'skip', r, s, checked: !!r && !done, disabled: !r || done,
+      text: `Ne pas inscrire « ${esc(s.libelle)} » en période ${esc(s.periode)}`,
+      note: !r ? 'Opération récurrente introuvable.' : (done ? 'Déjà ignorée.' : (s.raison ? esc(s.raison) : '')) });
+  });
+  return plan;
+}
+function openRapSheet(plan, title, info) {
+  rapPlan = plan;
+  document.getElementById('rap-title').textContent = title || 'Fichier de rapprochement';
+  document.getElementById('rap-info').textContent = info || '';
+  document.getElementById('rap-mode').value = 'apply';
+  renderRapRows();
+  const sheet = document.getElementById('rap-sheet');
+  sheet.classList.add('show'); sheet.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('qa-lock');
+}
+function closeRapSheet() {
+  const sheet = document.getElementById('rap-sheet');
+  sheet.classList.remove('show'); sheet.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('qa-lock');
+  rapPlan = [];
+}
+function rapFlagOnly() { return document.getElementById('rap-mode').value === 'flag'; }
+function renderRapRows() {
+  const box = document.getElementById('rap-rows');
+  const groups = [['add', '➕ À ajouter'], ['del', '🗑️ Doublons / erreurs à supprimer'], ['edit', '✏️ À corriger'], ['open', '⚖️ Soldes d\'ouverture'], ['skip', '🔁 Opérations récurrentes']];
+  const flag = rapFlagOnly();
+  let html = '';
+  groups.forEach(([k, title]) => {
+    const rows = rapPlan.map((p, i) => [p, i]).filter(([p]) => p.kind === k);
+    if (!rows.length) return;
+    html += `<p class="data-group-title" style="margin:14px 0 4px;">${title} (${rows.length})</p>`;
+    rows.forEach(([p, i]) => {
+      const off = p.disabled || (k === 'del' && flag);
+      html += `<div class="bank-row ${p.checked && !off ? '' : 'off'} ${p.note && p.note.indexOf('⚠️') === 0 ? 'dup' : ''}">
+        <input type="checkbox" ${p.checked && !off ? 'checked' : ''} ${off ? 'disabled' : ''} onchange="rapToggle(${i}, this.checked)">
+        <div class="bank-main"><div class="bank-top"><span>${p.text}</span></div>
+        ${p.note ? `<div class="bank-bottom"><span>${p.note}</span></div>` : ''}</div></div>`;
+    });
+  });
+  box.innerHTML = html || '<p class="sync-help">Le fichier ne contient rien à faire.</p>';
+  updateRapCount();
+}
+function rapToggle(i, v) { rapPlan[i].checked = v; renderRapRows(); }
+function rapSelectAll(v) { rapPlan.forEach(p => { if (!p.disabled) p.checked = v; }); renderRapRows(); }
+function rapActive(p) { return p.checked && !p.disabled && !(p.kind === 'del' && rapFlagOnly()); }
+function updateRapCount() {
+  const c = { add: 0, del: 0, edit: 0, open: 0, skip: 0 };
+  rapPlan.forEach(p => { if (rapActive(p)) c[p.kind]++; });
+  const flagged = rapPlan.filter(p => p.kind === 'del' && !p.disabled).length;
+  document.getElementById('rap-count').textContent = `${c.add} ajout(s) · ${c.del} suppression(s) · ${c.edit} correction(s) · ${c.open} solde(s) · ${c.skip} récurrence(s)` + (rapFlagOnly() && flagged ? ` — ${flagged} doublon(s) signalé(s), rien n'est supprimé` : '');
+  document.getElementById('rap-go').disabled = (c.add + c.del + c.edit + c.open + c.skip) === 0;
+}
+function rapApply() {
+  const todo = rapPlan.filter(rapActive);
+  if (!todo.length) return;
+  createRestorePoint('Avant fichier de rapprochement', { force: true });
+  const tidMap = {}, res = { add: 0, del: 0, edit: 0, open: 0, skip: 0, locked: 0 };
+  // 1) deletions and edits are done on the entries found at preview time
+  todo.filter(p => p.kind === 'del').forEach(p => {
+    const e = p.found.e;
+    if (isYearLocked(e.date)) { res.locked++; return; }
+    if (e.isTransfer) removeTransfer(e.transferId);
+    else history[p.found.m] = (history[p.found.m] || []).filter(x => x !== e);
+    noteRecurringSkip(e, p.found.m, true);
+    res.del++;
+  });
+  todo.filter(p => p.kind === 'edit').forEach(p => {
+    const e = p.f.e, ch = p.ch;
+    if (isYearLocked(e.date) || (ch.date && isYearLocked(ch.date))) { res.locked++; return; }
+    const legs = e.isTransfer ? rapEntries().map(x => x.e).filter(x => x.transferId === e.transferId) : [e];
+    legs.forEach(x => {
+      if (ch.montant != null) x.amount = rapR2(Math.abs(ch.montant));
+      if (ch.libelle) x.label = ch.libelle;
+      if (!x.isTransfer && ch.categorie) {
+        const item = items.find(it => normTxt(it.label) === normTxt(ch.categorie) || it.id === ch.categorie);
+        const bKey = Object.keys(bucketMeta).find(k => normTxt(bucketMeta[k].label) === normTxt(ch.categorie));
+        x.category = item ? item.id : (bKey || 'autre');
+        x.categoryLabel = item ? item.label : (bKey ? bucketMeta[bKey].label : ch.categorie);
+        x.bucket = item ? (item.bucket || 'autre') : (bKey || 'autre');
+      }
+      if (!x.isTransfer && ch.compte && rapAccId(ch.compte)) { x.account = rapAccId(ch.compte); x.accountLabel = rapAccLabel(x.account); }
+      if (ch.date) x.date = ch.date;
+    });
+    if (ch.date) {
+      // the period may change: move the entries to the right month
+      Object.keys(history).forEach(m => { history[m] = (history[m] || []).filter(x => legs.indexOf(x) < 0); });
+      legs.forEach(x => { const k = getPeriodKey(x.date, cycleStartDay); (history[k] = history[k] || []).push(x); });
+    }
+    res.edit++;
+  });
+  todo.filter(p => p.kind === 'add').forEach(p => {
+    if (isYearLocked(p.row.date)) { res.locked++; return; }
+    const e = rapBuildEntry(p.row, tidMap);
+    const k = getPeriodKey(e.date, cycleStartDay);
+    (history[k] = history[k] || []).push(e);
+    res.add++;
+  });
+  todo.filter(p => p.kind === 'open').forEach(p => {
+    const o = accountOpeningBalances[p.id] = accountOpeningBalances[p.id] || {};
+    if (p.o.valeur == null) delete o[p.o.periode]; else o[p.o.periode] = rapR2(p.o.valeur);
+    res.open++;
+  });
+  todo.filter(p => p.kind === 'skip').forEach(p => {
+    p.r.skips = (p.r.skips || []).concat([p.s.periode]);
+    res.skip++;
+  });
+  if (res.open) saveAccountOpeningBalances();
+  if (res.skip) saveRecurring();
+  saveHistory();
+  closeRapSheet();
+  try { renderMonthLabel(); renderExpenseList(); updateCharts(); renderPage(activePage); } catch (e) { console.warn(e); }
+  showToast(`✅ ${res.add} ajoutée(s), ${res.del} supprimée(s), ${res.edit} corrigée(s), ${res.open} solde(s), ${res.skip} récurrence(s).${res.locked ? ' ' + res.locked + ' ignorée(s) (année verrouillée).' : ''} Point de restauration créé avant.`, null, null, 9000);
+}
+function importRapprochement(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const d = JSON.parse(String(reader.result).replace(/^\uFEFF/, ''));
+      if (!d || d.format !== 'budget-rapprochement-v1') throw new Error('FORMAT');
+      if (editingEntry) cancelEditExpense();
+      const plan = rapBuildPlan(d);
+      openRapSheet(plan, d.titre || 'Fichier de rapprochement', `${file.name} — ${plan.length} ligne(s). Vérifie, décoche ce que tu ne veux pas, puis applique. Un point de restauration est créé juste avant.`);
+    } catch (err) {
+      alert('Ce fichier n\'est pas un fichier de rapprochement reconnu (format « budget-rapprochement-v1 »).');
+    }
+  };
+  reader.readAsText(file);
+}
+
 // ---------- doublon possible à la saisie ----------
 const normTxt = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function dupCheck(form) {
@@ -8184,7 +8438,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 38; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 39; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
