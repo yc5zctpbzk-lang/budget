@@ -3092,24 +3092,32 @@ function periodBounds(key) {
   return { from: f(new Date(y, m - 2, cycleStartDay)), to: f(new Date(y, m - 1, cycleStartDay - 1)) };
 }
 function renderPeriodSelect() {
-  const sel = document.getElementById('period-select');
-  if (!sel) return;
+  const sels = Array.from(document.querySelectorAll('#period-select, .period-select-x'));
+  if (!sels.length) return;
   const keys = new Set(Object.keys(history).filter(k => /^\d{4}-\d{2}$/.test(k) && ((history[k] || []).length || k === currentMonth)));
   keys.add(currentMonth); try { keys.add(currentAutoPeriod()); } catch (e) { /* ignore */ }
   const list = Array.from(keys).sort().reverse();
-  sel.innerHTML = list.map(k => {
+  const html = list.map(k => {
     const [y, m] = k.split('-').map(Number);
     const r = cycleStartDay !== 1 ? ` (${formatPeriodRange(k, cycleStartDay)})` : '';
     return `<option value="${k}">${MONTH_NAMES[m - 1]} ${y}${r}</option>`;
   }).join('');
-  sel.value = currentMonth;
+  sels.forEach(sel => { sel.innerHTML = html; sel.value = currentMonth; });
+}
+function setRangeDates(el) {
+  const box = el.closest('.acct-range') || document;
+  const f = (box.querySelector('.rg-from') || {}).value || '', t = (box.querySelector('.rg-to') || {}).value || '';
+  const gf = document.getElementById('history-date-from'), gt = document.getElementById('history-date-to'), gm = document.getElementById('history-month-filter');
+  if (gm) gm.value = ''; if (gf) gf.value = f; if (gt) gt.value = t;
+  markRangeChip('');
+  renderExpenseList();
 }
 function clearDateFilterInputs() {
   ['history-month-filter', 'history-date-from', 'history-date-to'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   markRangeChip('');
 }
 function markRangeChip(name) {
-  document.querySelectorAll('#period-tools .period-chips button').forEach(b => b.classList.toggle('on', !!name && (b.getAttribute('onclick') || '').includes("'" + name + "'")));
+  document.querySelectorAll('.period-tools .period-chips button').forEach(b => b.classList.toggle('on', !!name && (b.getAttribute('onclick') || '').includes("'" + name + "'")));
 }
 function jumpPeriod(key) {
   if (!/^\d{4}-\d{2}$/.test(key || '')) return;
@@ -3717,6 +3725,20 @@ function buildAccountPanel(acc) {
     <div class="section">
       <h2>Opérations — ${esc(acc.label)}</h2>
       <p style="margin:0 0 12px;"><button type="button" class="export-btn" id="${p}-add-btn" style="background:var(--accent); color:#fff;">➕ Ajouter une opération sur ${esc(acc.label)}</button></p>
+      <div class="period-tools acct-period-tools">
+        <select class="period-select-x" onchange="jumpPeriod(this.value)" aria-label="Choisir une période" title="Aller directement à une période"></select>
+        <button type="button" onclick="jumpPeriod(currentAutoPeriod())" title="Revenir à la période en cours">📍 Aujourd'hui</button>
+        <span class="period-chips">
+          <button type="button" onclick="setRangePreset('cycle')">Ce cycle</button>
+          <button type="button" onclick="setRangePreset('3cycles')">3 derniers cycles</button>
+          <button type="button" onclick="setRangePreset('year')">Année civile</button>
+          <button type="button" onclick="setRangePreset('all')">Tout</button>
+        </span>
+      </div>
+      <div class="history-toolbar acct-range">
+        <label>Du <input type="date" class="rg-from" onchange="setRangeDates(this)"></label>
+        <label>au <input type="date" class="rg-to" onchange="setRangeDates(this)"></label>
+      </div>
       <div class="history-toolbar">
         <label>Trier par
           <select id="${p}-sort">
@@ -3863,6 +3885,9 @@ function renderAccountPanel(acc) {
   const sortBy = document.getElementById(p + '-sort').value || 'date-desc';
   const filterType = document.getElementById(p + '-filter').value || 'all';
   const rg = activeDateRange();
+  const pf = panel.querySelector('.rg-from'), pt = panel.querySelector('.rg-to');
+  if (pf && document.activeElement !== pf) pf.value = rg && !rg.civil ? rg.from : '';
+  if (pt && document.activeElement !== pt) pt.value = rg && !rg.civil ? rg.to : '';
   let entries = [];
   const monthOf = new Map();
   if (rg) {
@@ -8551,7 +8576,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 42; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 43; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
