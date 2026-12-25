@@ -125,6 +125,11 @@
   .section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
   .month-selector { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; flex-wrap: wrap; }
   .month-selector button { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 12px; }
+  .period-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:-6px 0 12px; }
+  .period-tools select { border:1px solid var(--border); border-radius:999px; padding:6px 10px; font-size:12px; max-width:100%; }
+  .period-tools button { background:var(--bg); border:1px solid var(--border); border-radius:999px; padding:6px 12px; cursor:pointer; font-size:12px; }
+  .period-tools .period-chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .period-tools button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
   .month-selector select { border: 1px solid var(--border); border-radius: 6px; padding: 6px; font-size: 12px; }
   .expense-form { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
   .expense-form input, .expense-form select { border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 12px; flex: 1; min-width: 120px; }
@@ -690,6 +695,16 @@
       <span id="current-month">Septembre 2026</span>
       <button onclick="changeMonth(1)" aria-label="Période suivante">›</button>
     </div>
+    <div class="period-tools" id="period-tools">
+      <select id="period-select" onchange="jumpPeriod(this.value)" aria-label="Choisir une période" title="Aller directement à une période"></select>
+      <button type="button" onclick="jumpPeriod(currentAutoPeriod())" title="Revenir à la période en cours">📍 Aujourd'hui</button>
+      <span class="period-chips">
+        <button type="button" onclick="setRangePreset('cycle')">Ce cycle</button>
+        <button type="button" onclick="setRangePreset('3cycles')">3 derniers cycles</button>
+        <button type="button" onclick="setRangePreset('year')">Année civile</button>
+        <button type="button" onclick="setRangePreset('all')">Tout</button>
+      </span>
+    </div>
     <div id="mois-sync" class="mois-sync">
       <span id="mois-sync-status" class="mois-sync-status"></span>
       <button type="button" id="mois-sync-btn" class="export-btn sync-secondary" onclick="moisSyncClick()">🔄 Synchroniser</button>
@@ -778,7 +793,7 @@
           <select id="history-account-filter" onchange="renderExpenseList()"></select>
         </label>
       </div>
-      <details class="sub" id="sub-adv-filters" style="margin:6px 0 8px;"><summary style="cursor:pointer; font-size:13px; font-weight:600;">🎚️ Filtres avancés (mois civil, dates)</summary>
+      <details class="sub" id="sub-adv-filters" style="margin:6px 0 8px;"><summary style="cursor:pointer; font-size:13px; font-weight:600;">🎚️ Plage de dates (mois civil, du … au …)</summary>
       <div class="history-toolbar history-datebar">
         <label>Mois civil
           <select id="history-month-filter" onchange="renderExpenseList()" title="Affiche les opérations d'un mois du 1er au dernier jour, quelle que soit la période de paie"></select>
@@ -3060,10 +3075,71 @@ function renderMonthLabel() {
   const el = document.getElementById('current-month');
   if (el) el.textContent = label;
   document.querySelectorAll('.account-month-label').forEach(x => { x.textContent = label; });
+  try { renderPeriodSelect(); } catch (e) { /* ignore */ }
+}
+
+function periodBounds(key) {
+  const [y, m] = key.split('-').map(Number);
+  const f = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (cycleStartDay === 1) return { from: f(new Date(y, m - 1, 1)), to: f(new Date(y, m, 0)) };
+  return { from: f(new Date(y, m - 2, cycleStartDay)), to: f(new Date(y, m - 1, cycleStartDay - 1)) };
+}
+function renderPeriodSelect() {
+  const sel = document.getElementById('period-select');
+  if (!sel) return;
+  const keys = new Set(Object.keys(history).filter(k => /^\d{4}-\d{2}$/.test(k) && ((history[k] || []).length || k === currentMonth)));
+  keys.add(currentMonth); try { keys.add(currentAutoPeriod()); } catch (e) { /* ignore */ }
+  const list = Array.from(keys).sort().reverse();
+  sel.innerHTML = list.map(k => {
+    const [y, m] = k.split('-').map(Number);
+    const r = cycleStartDay !== 1 ? ` (${formatPeriodRange(k, cycleStartDay)})` : '';
+    return `<option value="${k}">${MONTH_NAMES[m - 1]} ${y}${r}</option>`;
+  }).join('');
+  sel.value = currentMonth;
+}
+function clearDateFilterInputs() {
+  ['history-month-filter', 'history-date-from', 'history-date-to'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  markRangeChip('');
+}
+function markRangeChip(name) {
+  document.querySelectorAll('#period-tools .period-chips button').forEach(b => b.classList.toggle('on', !!name && (b.getAttribute('onclick') || '').includes("'" + name + "'")));
+}
+function jumpPeriod(key) {
+  if (!/^\d{4}-\d{2}$/.test(key || '')) return;
+  if (editingEntry) cancelEditExpense();
+  clearDateFilterInputs();
+  currentMonth = key;
+  if (!history[currentMonth]) history[currentMonth] = [];
+  renderMonthLabel();
+  renderExpenseList();
+}
+function setRangePreset(name) {
+  if (editingEntry) cancelEditExpense();
+  const from = document.getElementById('history-date-from'), to = document.getElementById('history-date-to'), mf = document.getElementById('history-month-filter');
+  if (mf) mf.value = '';
+  if (name === 'cycle') { clearDateFilterInputs(); renderExpenseList(); return; }
+  const b = periodBounds(currentMonth);
+  let a = b.from, z = b.to;
+  if (name === '3cycles') {
+    const [y, m] = currentMonth.split('-').map(Number);
+    const d = new Date(y, m - 3, 1);
+    a = periodBounds(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`).from;
+  } else if (name === 'year') {
+    const Y = z.slice(0, 4); a = Y + '-01-01'; z = Y + '-12-31';
+  } else if (name === 'all') {
+    const ds = []; Object.keys(history).forEach(k => (history[k] || []).forEach(e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) ds.push(e.date); }));
+    ds.sort(); if (ds.length) { a = ds[0]; z = ds[ds.length - 1]; }
+  }
+  if (from) from.value = a; if (to) to.value = z;
+  renderExpenseList();
+  markRangeChip(name);
+  const d = document.getElementById('sub-adv-filters'); if (d) d.open = true;
+  const l = document.getElementById('expense-list'); if (l && l.scrollIntoView) l.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function changeMonth(delta) {
   if (editingEntry) cancelEditExpense();
+  clearDateFilterInputs();
   const [y, m] = currentMonth.split('-').map(Number);
   const d = new Date(y, m - 1 + delta, 1);
   currentMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -3146,6 +3222,14 @@ function buildHistoryRow(entry, ctx) {
     labelCell.prepend(b);
   }
 
+  try {
+    if (entry.date && ctx.month && !isAdj(entry) && getPeriodKey(entry.date, cycleStartDay) !== ctx.month) {
+      const b = document.createElement('span'); b.className = 'row-badge warn'; b.textContent = '📌 hors cycle';
+      b.title = `Cette ligne est datée du ${fmtDateFr(entry.date)} mais rangée dans la période ${ctx.month} (${MONTH_NAMES[Number(ctx.month.slice(5, 7)) - 1]} ${ctx.month.slice(0, 4)}). Modifie sa date ou sa période si ce n'est pas voulu.`;
+      labelCell.prepend(b);
+    }
+  } catch (e) { /* ignore */ }
+
   const amountCell = document.createElement('span');
   amountCell.className = 'history-cell-amount';
   amountCell.textContent = `${entry.type === 'income' ? '+' : '-'}${fmt(entry.amount)}`;
@@ -3221,6 +3305,9 @@ function renderExpenseList() {
   let items = [];
   if (civil) {
     Object.keys(history).forEach(m => (history[m] || []).forEach(e => { if ((e.date || '').slice(0, 7) === civil) items.push({ e, m }); }));
+  } else if (dFrom || dTo) {
+    // plage libre : toutes les opérations datées dans la plage, quelle que soit la période où elles sont rangées
+    Object.keys(history).forEach(m => (history[m] || []).forEach(e => items.push({ e, m })));
   } else {
     items = (history[currentMonth] || []).map(e => ({ e, m: currentMonth }));
   }
@@ -3242,7 +3329,7 @@ function renderExpenseList() {
       let inc = 0, exp = 0;
       items.forEach(x => { if (x.e.isTransfer || isAdj(x.e)) return; if (x.e.type === 'income') inc += x.e.amount; else exp += x.e.amount; });
       sum.style.display = '';
-      sum.textContent = `${items.length} opération${items.length > 1 ? 's' : ''} · recettes ${fmt2(inc)} · dépenses ${fmt2(exp)} · solde ${fmt2(inc - exp)} (virements non comptés ; les totaux du haut de page ne changent pas).`;
+      sum.textContent = `${(dFrom || dTo) && !civil ? 'Plage ' + (dFrom ? fmtDateFr(dFrom) : '…') + ' → ' + (dTo ? fmtDateFr(dTo) : '…') + ' · ' : ''}${items.length} opération${items.length > 1 ? 's' : ''} · recettes ${fmt2(inc)} · dépenses ${fmt2(exp)} · solde ${fmt2(inc - exp)} (virements non comptés ; les totaux du haut de page ne changent pas).`;
     } else { sum.style.display = 'none'; sum.textContent = ''; }
   }
 
@@ -3287,7 +3374,7 @@ function syncAdvFiltersOpen() {
   if (ids.some(i => { const el = document.getElementById(i); return el && el.value; })) d.open = true;
 }
 function resetDateFilters() {
-  ['history-month-filter', 'history-date-from', 'history-date-to'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  clearDateFilterInputs();
   renderExpenseList();
 }
 
@@ -8440,7 +8527,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 40; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 41; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
