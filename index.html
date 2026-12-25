@@ -695,16 +695,6 @@
       <span id="current-month">Septembre 2026</span>
       <button onclick="changeMonth(1)" aria-label="Période suivante">›</button>
     </div>
-    <div class="period-tools" id="period-tools">
-      <select id="period-select" onchange="jumpPeriod(this.value)" aria-label="Choisir une période" title="Aller directement à une période"></select>
-      <button type="button" onclick="jumpPeriod(currentAutoPeriod())" title="Revenir à la période en cours">📍 Aujourd'hui</button>
-      <span class="period-chips">
-        <button type="button" onclick="setRangePreset('cycle')">Ce cycle</button>
-        <button type="button" onclick="setRangePreset('3cycles')">3 derniers cycles</button>
-        <button type="button" onclick="setRangePreset('year')">Année civile</button>
-        <button type="button" onclick="setRangePreset('all')">Tout</button>
-      </span>
-    </div>
     <div id="mois-sync" class="mois-sync">
       <span id="mois-sync-status" class="mois-sync-status"></span>
       <button type="button" id="mois-sync-btn" class="export-btn sync-secondary" onclick="moisSyncClick()">🔄 Synchroniser</button>
@@ -770,6 +760,16 @@
       </details>
       <details class="sub" id="sub-list" open>
         <summary><h2>📋 Opérations de la période</h2></summary>
+      <div class="period-tools" id="period-tools" style="margin:6px 0 10px;">
+        <select id="period-select" onchange="jumpPeriod(this.value)" aria-label="Choisir une période" title="Aller directement à une période"></select>
+        <button type="button" onclick="jumpPeriod(currentAutoPeriod())" title="Revenir à la période en cours">📍 Aujourd'hui</button>
+        <span class="period-chips">
+          <button type="button" onclick="setRangePreset('cycle')">Ce cycle</button>
+          <button type="button" onclick="setRangePreset('3cycles')">3 derniers cycles</button>
+          <button type="button" onclick="setRangePreset('year')">Année civile</button>
+          <button type="button" onclick="setRangePreset('all')">Tout</button>
+        </span>
+      </div>
       <div class="history-toolbar">
         <label>Trier par
           <select id="history-sort" onchange="renderExpenseList()">
@@ -3078,6 +3078,13 @@ function renderMonthLabel() {
   try { renderPeriodSelect(); } catch (e) { /* ignore */ }
 }
 
+function activeDateRange() {
+  const g = id => (document.getElementById(id) || {}).value || '';
+  const civil = g('history-month-filter'), from = g('history-date-from'), to = g('history-date-to');
+  if (!civil && !from && !to) return null;
+  const label = civil ? civil.slice(5, 7) + '/' + civil.slice(0, 4) : (from ? fmtDateFr(from) : '…') + ' → ' + (to ? fmtDateFr(to) : '…');
+  return { civil, from, to, label };
+}
 function periodBounds(key) {
   const [y, m] = key.split('-').map(Number);
   const f = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3855,12 +3862,29 @@ function renderAccountPanel(acc) {
 
   const sortBy = document.getElementById(p + '-sort').value || 'date-desc';
   const filterType = document.getElementById(p + '-filter').value || 'all';
-  let entries = (history[currentMonth] || []).filter(e => e.account === acc.id);
+  const rg = activeDateRange();
+  let entries = [];
+  const monthOf = new Map();
+  if (rg) {
+    Object.keys(history).forEach(m => (history[m] || []).forEach(e => {
+      if (e.account !== acc.id) return;
+      const d = e.date || '';
+      if (rg.civil ? d.slice(0, 7) !== rg.civil : ((rg.from && d < rg.from) || (rg.to && d > rg.to))) return;
+      entries.push(e); monthOf.set(e, m);
+    }));
+  } else entries = (history[currentMonth] || []).filter(e => e.account === acc.id);
   entries = applyTypeFilter(entries, filterType);
   entries.sort(compareEntries(sortBy));
 
   const list = document.getElementById(p + '-list');
   list.innerHTML = '';
+  if (rg) {
+    const note = document.createElement('p');
+    note.className = 'sync-help'; note.style.margin = '0 0 6px';
+    let inc = 0, exp = 0; entries.forEach(e => { if (e.isTransfer || isAdj(e)) return; if (e.type === 'income') inc += e.amount; else exp += e.amount; });
+    note.textContent = `🗓️ Plage ${rg.label} · ${entries.length} opération${entries.length > 1 ? 's' : ''} · recettes ${fmt2(inc)} · dépenses ${fmt2(exp)} (virements non comptés). Réinitialise dans « Opérations de la période ».`;
+    list.appendChild(note);
+  }
   if (entries.length === 0) {
     const empty = document.createElement('p');
     empty.style.fontSize = '12px';
@@ -3870,7 +3894,7 @@ function renderAccountPanel(acc) {
     return;
   }
   entries.forEach(entry => {
-    list.appendChild(buildHistoryRow(entry, { prefix: p, month: currentMonth, thirdColumn: 'counterpart' }));
+    list.appendChild(buildHistoryRow(entry, { prefix: p, month: monthOf.get(entry) || currentMonth, thirdColumn: 'counterpart' }));
   });
 }
 
@@ -8527,7 +8551,7 @@ function updateCharts() {
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
 const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 41; // several updates the same day: tells them apart at the bottom of the page
+const APP_REVISION = 42; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
