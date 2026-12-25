@@ -232,6 +232,29 @@
   .item-account-row select { border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; font-size: 11px; background: var(--card); max-width: 190px; }
   .plan-row { display: grid; grid-template-columns: 1.3fr 2fr 90px 190px; gap: 8px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--border); font-size: 12px; }
   .plan-row:last-child { border-bottom: none; }
+  .bud-muted { font-size: 12px; color: var(--text-secondary); font-weight: 400; }
+  .bud-h { font-size: 14px; margin: 18px 0 8px; }
+  #budgets-root > .bud-h:first-child, #bud-home > .bud-h:first-child { margin-top: 0; }
+  .bud-row { padding: 6px 0; }
+  .bud-top { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  .bud-top > strong { white-space: nowrap; }
+  .bud-top select { max-width: 45%; }
+  .bud-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; margin: 5px 0 4px; }
+  .bud-bar > div { height: 100%; border-radius: 4px; }
+  .bud-bar > i { position: absolute; top: 0; width: 2px; height: 100%; background: var(--text-primary); opacity: .55; }
+  .bud-note { font-size: 13px; margin: 8px 0; }
+  .bud-btns { display: flex; gap: 8px; margin-top: 4px; }
+  .bud-btns .export-btn { flex: 1; }
+  .bud-mini { padding: 4px 10px; margin: 4px 6px 0 0; }
+  .bud-amt { text-align: right; font-weight: 600; white-space: nowrap; }
+  .bud-state { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+  .bud-go { width: 100%; padding: 14px; font-size: 16px; margin-top: 14px; }
+  .bud-det { border-bottom: 1px solid var(--border); padding: 9px 0; }
+  .bud-det > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+  .bud-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; align-items: end; }
+  .bud-f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); min-width: 0; }
+  .bud-f input, .bud-f select, .bud-top select { border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 16px; background: var(--card); color: var(--text-primary); min-width: 0; width: 100%; box-sizing: border-box; }
+  .bud-cats { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
   .plan-head { font-size: 11px; font-weight: 600; color: var(--text-secondary); border-bottom: 2px solid var(--border); }
   .recon-row { display: grid; grid-template-columns: 1.4fr repeat(5, 1fr); gap: 8px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--border); font-size: 12px; min-width: 700px; }
   .recon-row > span:nth-child(n+2) { text-align: right; }
@@ -304,6 +327,7 @@
     .rec-row { display: flex; flex-direction: column; gap: 3px; align-items: stretch; }
     .plan-row { display: flex; flex-direction: column; gap: 3px; align-items: stretch; }
     .plan-head { display: none; }
+    .bud-amt { text-align: left; }
   }
 
   /* ================= iOS « Liquid Glass » theme ================= */
@@ -708,6 +732,10 @@
       </div>
       <div class="hero-accounts" id="hero-accounts"></div>
     </div>
+  <details class="blk" id="blk-budgets" open>
+    <summary>💶 Liquide et budgets carte</summary>
+    <div class="blk-body"><div class="section"><div id="budgets-root"></div></div></div>
+  </details>
   <details class="blk" id="blk-historique" open>
     <summary>📝 Opérations du mois</summary>
 <div id="historique" class="blk-body">
@@ -866,13 +894,21 @@
   </details>
 
     <div id="account-tabs-container"></div>
+  <details class="blk" id="blk-b503">
+    <summary>⚖️ Bilan 50/30/20 du cycle</summary>
+    <div class="blk-body"><div class="section" id="b503-root"></div></div>
+  </details>
+  <details class="blk" id="blk-budregl">
+    <summary>⚙️ Régler budgets et plan de paie</summary>
+    <div class="blk-body"><div class="section" id="bud-editor"></div></div>
+  </details>
   <details class="blk" id="blk-prevu">
     <summary>🎯 Prévu vs réalisé &amp; plan du jour de paie</summary>
 <div id="prevu" class="blk-body">
     <div class="section" id="plan-section">
       <h2>💸 Plan du jour de paie</h2>
       <p style="font-size:12px; color:var(--text-secondary); margin:0 0 10px;">
-        Calculé à partir du compte affecté à chaque poste dans la page Budget (simulation) : les montants à virer le jour de la paie, de ton compte de paie vers tes autres comptes, puis de ces comptes vers ton épargne. Un poste sans compte est payé directement depuis le compte de paie.
+        Ce qui part de ton compte de paie, avec ce qui est fait ou à faire. Règle les lignes dans « ⚙️ Régler budgets et plan de paie ». Sans lignes réglées, le plan est calculé d'après les comptes affectés à tes postes (page Budget).
       </p>
       <div class="savings-field" style="max-width:300px; margin-bottom:12px;">
         <label for="pay-account-select">Compte sur lequel arrive ton salaire</label>
@@ -1368,6 +1404,9 @@
       <details>
         <summary>🎯 Prévu vs réalisé et jour de paie</summary>
         <ul>
+          <li><strong>💶 Liquide</strong> : un retrait est un virement vers le compte « Liquide ». « Compter » : tape ce qui reste en billets, l'appli inscrit la dépense. Payer par carte réduit aussi le montant prévu.</li>
+          <li><strong>💳 Budgets carte</strong> : jauges par catégories, remboursements déduits. Orange dès 80 %, rouge à 100 %.</li>
+          <li><strong>⚖️ Bilan 50/30/20</strong> : besoins, envies et épargne (nette des retraits) en part des revenus du cycle.</li>
           <li><strong>💸 Plan du jour de paie</strong> : calcule les virements à faire de ton compte de paie vers tes autres comptes, puis vers l'épargne. « Créer les virements » les enregistre ; si tu changes la Simulation, le même bouton ajuste les montants.</li>
           <li><strong>Comparaison poste par poste</strong> : barre de progression et écart (« reste X € », « bientôt atteint » dès 90 %, « dépassé de X € »). Les catégories absentes de la Simulation vont dans « Hors budget ».</li>
         </ul>
@@ -1465,6 +1504,14 @@
       </div>
       <div id="bank-rows"></div>
       <button type="button" class="export-btn" id="bank-import-btn" onclick="bankDoImport()" style="width:100%; padding:14px; font-size:16px; margin-top:12px;">Importer</button>
+    </div>
+  </div>
+  <div id="bud-sheet" class="qa-sheet" aria-hidden="true">
+    <div class="qa-backdrop" onclick="closeBudSheet()"></div>
+    <div class="qa-panel" role="dialog" aria-modal="true" aria-labelledby="bud-title">
+      <div class="qa-grabber"></div>
+      <div class="qa-head"><h3 id="bud-title"></h3><button type="button" class="qa-close" onclick="closeBudSheet()" aria-label="Fermer">✕</button></div>
+      <div id="bud-body"></div>
     </div>
   </div>
   <div id="rap-sheet" class="qa-sheet" aria-hidden="true">
@@ -1587,34 +1634,34 @@ function openFold(id) { const d = document.getElementById(id); if (d && !d.open)
 try { if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getAppearance().theme === 'auto') setAppearance({}); }); } catch (e) { /* ignore */ }
 const factoryGroups = [
   { title: 'Revenus', type: 'income', items: [
-    { id: 'salaire', label: 'Salaire', value: 2942, min: 2000, max: 4000, step: 1, type: 'income', account: 'boursorama' },
-    { id: 'loyer', label: 'Loyer appartement (non loué)', value: 0, min: 0, max: 450, step: 1, type: 'income', account: 'boursorama' }
+    { id: 'salaire', label: 'Salaire', value: 0, min: 0, max: 5000, step: 1, type: 'income', account: 'boursorama' },
+    { id: 'loyer', label: 'Loyer appartement (non loué)', value: 0, min: 0, max: 5000, step: 1, type: 'income', account: 'boursorama' }
   ]},
   { title: 'Logement', type: 'expense', bucket: 'logement', items: [
-    { id: 'credit', label: 'Crédit immobilier', value: 993, min: 800, max: 1200, step: 1, type: 'expense', bucket: 'logement', account: 'bnp' },
-    { id: 'taxeFonciere', label: 'Taxe foncière (mensualisée)', value: 95, min: 0, max: 150, step: 1, type: 'expense', bucket: 'logement', account: 'bnp' }
+    { id: 'credit', label: 'Crédit immobilier', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'logement', account: 'bnp' },
+    { id: 'taxeFonciere', label: 'Taxe foncière (mensualisée)', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'logement', account: 'bnp' }
   ]},
   { title: 'Assurances et abonnements', type: 'expense', bucket: 'fixes', items: [
-    { id: 'free', label: 'Free', value: 68, min: 0, max: 100, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
-    { id: 'uneo', label: 'Uneo', value: 22, min: 0, max: 60, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
-    { id: 'edf', label: 'EDF', value: 55, min: 0, max: 120, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
-    { id: 'agpm', label: 'AGPM', value: 24, min: 0, max: 60, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
-    { id: 'bouygues', label: 'Bouygues', value: 35, min: 0, max: 60, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
-    { id: 'navigo', label: 'Pass Navigo', value: 12, min: 0, max: 30, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
-    { id: 'remarkable', label: 'Tablette Remarkable', value: 4, min: 0, max: 20, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
-    { id: 'oura', label: 'Oura', value: 6, min: 0, max: 20, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' }
+    { id: 'free', label: 'Free', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
+    { id: 'uneo', label: 'Uneo', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
+    { id: 'edf', label: 'EDF', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
+    { id: 'agpm', label: 'AGPM', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
+    { id: 'bouygues', label: 'Bouygues', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
+    { id: 'navigo', label: 'Pass Navigo', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
+    { id: 'remarkable', label: 'Tablette Remarkable', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' },
+    { id: 'oura', label: 'Oura', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'fixes', account: 'fortuneo' }
   ]},
   { title: 'Vie quotidienne', type: 'expense', bucket: 'autre', items: [
-    { id: 'courses', label: 'Courses', value: 450, min: 250, max: 650, step: 1, type: 'expense', bucket: 'courses', account: '' },
-    { id: 'pension', label: 'Pension alimentaire', value: 350, min: 0, max: 500, step: 1, type: 'expense', bucket: 'pension', account: '' },
-    { id: 'tresoImmo', label: 'Trésorerie immobilière', value: 200, min: 0, max: 400, step: 1, type: 'expense', bucket: 'tresoImmo', account: 'bnp' },
-    { id: 'sante', label: 'Santé', value: 0, min: 0, max: 300, step: 1, type: 'expense', bucket: 'sante', account: '' }
+    { id: 'courses', label: 'Courses', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'courses', account: '' },
+    { id: 'pension', label: 'Pension alimentaire', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'pension', account: '' },
+    { id: 'tresoImmo', label: 'Trésorerie immobilière', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'tresoImmo', account: 'bnp' },
+    { id: 'sante', label: 'Santé', value: 0, min: 0, max: 2000, step: 1, type: 'expense', bucket: 'sante', account: '' }
   ]},
   { title: 'Épargne', type: 'savings', bucket: 'epargne', items: [
-    { id: 'maxence', label: 'Épargne Maxence', value: 100, min: 0, max: 300, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'maxence' },
-    { id: 'swisslife', label: 'Swisslife', value: 150, min: 0, max: 300, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'swisslife' },
-    { id: 'prefon', label: 'Prefon', value: 86, min: 0, max: 200, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'prefon' },
-    { id: 'fortuneo', label: 'Fortuneo (trésorerie sécurité)', value: 200, min: 0, max: 400, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'fortuneo' }
+    { id: 'maxence', label: 'Épargne Maxence', value: 0, min: 0, max: 2000, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'maxence' },
+    { id: 'swisslife', label: 'Swisslife', value: 0, min: 0, max: 2000, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'swisslife' },
+    { id: 'prefon', label: 'Prefon', value: 0, min: 0, max: 2000, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'prefon' },
+    { id: 'fortuneo', label: 'Fortuneo (trésorerie sécurité)', value: 0, min: 0, max: 2000, step: 1, type: 'savings', bucket: 'epargne', account: 'bnp', savingsTo: 'fortuneo' }
   ]}
 ];
 
@@ -2995,7 +3042,7 @@ function update() {
 }
 
 const PAGE_OF = { accueil: 'accueil', mois: 'mois', budget: 'budget', patrimoine: 'patrimoine', projection: 'projection', reglages: 'reglages', aide: 'aide',
-  historique: 'mois', prevu: 'mois', simulation: 'budget', graphiques: 'budget',
+  historique: 'mois', prevu: 'mois', budgets: 'mois', b503: 'mois', budregl: 'mois', simulation: 'budget', graphiques: 'budget',
   epargne: 'patrimoine', credit: 'patrimoine', immo: 'patrimoine', fiscal: 'patrimoine', recapitulatif: 'patrimoine', tutoriel: 'aide' };
 
 const PAGE_TITLES = { accueil: 'Accueil', mois: 'Mon mois', budget: 'Mon budget', patrimoine: 'Mon patrimoine', projection: 'Ma projection', reglages: 'Réglages', aide: 'Aide' };
@@ -3010,6 +3057,9 @@ function applyActivePage(page) {
 }
 
 const BLOCK_RENDER = {
+  'blk-budgets': () => renderBudgets(),
+  'blk-b503': () => renderBilan503(),
+  'blk-budregl': () => renderBudEditor(),
   'blk-historique': () => { renderMonthLabel(); renderExpenseList(); },
   'blk-prevu': () => { renderMonthLabel(); renderPayPlan(); renderPlanVsActual(); },
   'blk-graphiques': () => updateCharts(),
@@ -3655,6 +3705,7 @@ function addExpense(prefix) {
   const bucket = getCategoryBucket(f.category);
   const accountLabel = f.account ? accountLabelById(f.account) : null;
   const keepRec = editingEntry && editingEntry.recurringId;
+  const keepBudget = editingEntry && editingEntry.budget, keepPlan = editingEntry && !editingEntry.isTransfer && editingEntry.planKey;
   const wasEditing = !!editingEntry;
   const editingAdj = !!(editingEntry && isAdj(editingEntry));
   removeEditedEntry();
@@ -3666,6 +3717,8 @@ function addExpense(prefix) {
     account: f.account, accountLabel
   };
   if (keepRec) newEntry.recurringId = keepRec;
+  if (keepBudget && f.category === 'remboursement') newEntry.budget = keepBudget;
+  if (keepPlan) newEntry.planKey = keepPlan;
   if (editingAdj) Object.assign(newEntry, { category: 'ajustement', categoryLabel: 'Ajustement de solde', bucket: 'ajustement', isAdjustment: true });
   history[period].push(newEntry);
   finishEntrySave(prefix, period);
@@ -3823,6 +3876,7 @@ function renderAccountTabs() {
 function renderAccountPanels() {
   checkingAccounts.forEach(acc => renderAccountPanel(acc));
   try { renderMonthHero(); } catch (e) { console.warn(e); }
+  try { renderBudgets(); renderBilan503(); } catch (e) { console.warn(e); }
 }
 
 function renderAccountPanel(acc) {
@@ -6715,6 +6769,7 @@ function renderHome() {
     <p class="hero-sub">${income === 0 && out === 0 ? 'Aucune opération pour l\'instant · budget prévu : ' + fmt(planned) : 'Encaissé ' + fmt(income) + ' · dépensé ' + fmt(out) + ' sur ' + fmt(planned) + ' prévus (' + Math.round(pct) + ' %)'}</p>
     <div class="hero-bar" aria-hidden="true"><div style="height:100%; width:${pct}%; background:${barCol}; border-radius:inherit;"></div></div></div></div>
   <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;"><button type="button" class="export-btn" onclick="openQuickSheet()" style="background:var(--accent); color:#fff; flex:1;">➕ Saisir une opération</button><button type="button" class="export-btn" onclick="openBalancePoint()" style="flex:1;">⚖️ Point sur mes comptes</button></div>`;
+  if (budgetCfg.budgets.length || cashAccount()) h += card('<div id="bud-home">' + budgetsHtml(per, true) + '</div>');
   if (alerts.length) h += card(`<h2 style="margin:0 0 6px;">🔔 À regarder</h2>` + alerts.map(a => `<div style="display:flex; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid var(--border); font-size:13px;"><span>${a[0]}</span><span style="flex:1;">${esc(a[1])}</span><button type="button" class="export-btn" style="padding:3px 10px;" onclick="${a[2]}">Voir</button></div>`).join(''));
   else h += card('<div style="font-size:13px;">✅ Rien à signaler pour le moment.</div>');
   h += card(`<h2 style="margin:0 0 6px;">🏦 Mes comptes</h2>${chk.map(r => `<div style="display:flex; justify-content:space-between; padding:3px 0; font-size:14px;"><span>${esc(r.a.label)}</span><strong style="${r.b < 0 ? 'color:var(--accent-bad);' : ''}">${fmt(r.b)}</strong></div>`).join('')}
@@ -6760,6 +6815,458 @@ function renderCatChips() {
   box.querySelectorAll('button').forEach(b => { b.onclick = () => { sel.value = b.dataset.c; sel.dataset.last = b.dataset.c; renderCatChips(); }; });
 }
 document.addEventListener('change', (e) => { if (e.target && e.target.id === 'expense-category') { try { renderCatChips(); } catch (x) { /* ignore */ } } });
+// ---------- Liquide, budgets carte, plan du jour de paie, bilan 50/30/20 ----------
+// Aucun montant n'est écrit ici : tout vient de l'appli (⚙️ Régler) ou d'un fichier de préréglage importé.
+const BUDGETS_KEY = 'budget-gauges-v1';
+const CASH_ID = 'liquide';
+const budR2 = (x) => Math.round((Number(x) || 0) * 100) / 100;
+const budId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function defaultBudgetCfg() { return { v: 1, since: '', withdrawals: 1, budgets: [], plan: [], classes: {}, done: {} }; }
+function normalizeBudgetCfg(raw) {
+  const o = defaultBudgetCfg();
+  if (!raw || typeof raw !== 'object') return o;
+  if (/^\d{4}-\d{2}$/.test(raw.since || '')) o.since = raw.since;
+  o.withdrawals = Math.min(8, Math.max(1, parseInt(raw.withdrawals, 10) || 1));
+  const arr = (a) => (Array.isArray(a) ? a : []).filter(x => x && typeof x === 'object');
+  const strs = (a) => (Array.isArray(a) ? a : []).map(String).filter(Boolean);
+  o.budgets = arr(raw.budgets).map(b => ({ id: String(b.id || budId('b')), label: String(b.label || 'Budget'), kind: b.kind === 'liquide' ? 'liquide' : 'carte',
+    amount: Math.max(0, budR2(b.amount)), cats: strs(b.cats), words: strs(b.words) }));
+  o.plan = arr(raw.plan).map(l => ({ id: String(l.id || budId('l')), label: String(l.label || 'Ligne'), kind: ['virement', 'depense', 'retrait', 'carte'].includes(l.kind) ? l.kind : 'virement',
+    amount: Math.max(0, budR2(l.amount)), dest: String(l.dest || ''), cat: String(l.cat || ''), budget: String(l.budget || ''), detail: String(l.detail || ''), words: strs(l.words),
+    temp: arr(l.temp).map(t => ({ label: String(t.label || ''), amount: Math.max(0, budR2(t.amount)), until: /^\d{4}-\d{2}$/.test(t.until || '') ? t.until : '' })) }));
+  if (raw.classes && typeof raw.classes === 'object') Object.keys(raw.classes).forEach(k => { if (['besoins', 'envies', 'epargne'].includes(raw.classes[k])) o.classes[k] = raw.classes[k]; });
+  if (raw.done && typeof raw.done === 'object') Object.keys(raw.done).forEach(m => { if (/^\d{4}-\d{2}$/.test(m) && raw.done[m] && typeof raw.done[m] === 'object') { const d = {}; Object.keys(raw.done[m]).forEach(i => { if (raw.done[m][i]) d[i] = 1; }); if (Object.keys(d).length) o.done[m] = d; } });
+  return o;
+}
+let budgetCfg = defaultBudgetCfg();
+(function () { try { const raw = localStorage.getItem(BUDGETS_KEY); if (raw) budgetCfg = normalizeBudgetCfg(JSON.parse(raw)); } catch (e) { /* ignore */ } })();
+function budgetCfgEmpty() { return !budgetCfg.budgets.length && !budgetCfg.plan.length && !Object.keys(budgetCfg.classes).length; }
+function saveBudgetCfg() { scheduleModifiedCheck(); try { localStorage.setItem(BUDGETS_KEY, JSON.stringify(budgetCfg)); } catch (e) { console.warn(e); } }
+
+function cashAccount() { return checkingAccounts.find(a => a.id === CASH_ID) || null; }
+function createCashAccount() {
+  if (cashAccount()) return false;
+  checkingAccounts.push({ id: CASH_ID, label: 'Liquide' });
+  saveCheckingAccounts();
+  try { renderExpenseAccountOptions(); renderCheckingAccountsManager(); renderAccountTabs(); } catch (e) { console.warn(e); }
+  return true;
+}
+function activateCash() { createCashAccount(); budRefresh(); showToast('Compte « Liquide » créé. Compte tes billets pour partir du bon solde.', 'Compter', () => { hideToast(); openCount(); }, 9000); }
+function budRefresh() {
+  try { renderExpenseList(); renderPayPlan(); renderBudgets(); renderBilan503(); if (activePage === 'accueil') renderHome(); } catch (e) { console.warn(e); }
+}
+
+// ----- calculs -----
+function budgetById(id) { return budgetCfg.budgets.find(b => b.id === id) || null; }
+// A quel budget un remboursement est-il rattaché ? { id, auto } ; choix à la main d'abord, sinon mot du libellé (ex. mutuelle)
+function refundBudget(e) {
+  if (!e || e.isTransfer || isAdj(e) || e.category !== 'remboursement') return { id: '', auto: false };
+  if (e.budget === 'aucun') return { id: '', auto: false, none: true };
+  if (e.budget && budgetById(e.budget)) return { id: e.budget, auto: false };
+  const lab = normTxt(e.label);
+  const b = e.type === 'income' ? budgetCfg.budgets.find(x => x.words.some(w => normTxt(w) && lab.includes(normTxt(w)))) : null;
+  return b ? { id: b.id, auto: true } : { id: '', auto: false };
+}
+function budgetUse(b, month) {
+  let dep = 0, refund = 0, cash = 0;
+  (history[month] || []).forEach(e => {
+    if (e.isTransfer || isAdj(e)) return;
+    if (b.cats.indexOf(e.category) < 0 && refundBudget(e).id !== b.id) return;
+    if (e.type === 'expense') { dep += e.amount; if (e.account === CASH_ID) cash += e.amount; } else refund += e.amount;
+  });
+  const net = budR2(dep - refund);
+  return { dep: budR2(dep), refund: budR2(refund), cash: budR2(cash), net, rest: budR2(b.amount - net) };
+}
+function budDaysLeft(month) {
+  const p = periodBounds(month), today = localToday();
+  if (today > p.to) return 0;
+  const from = today > p.from ? today : p.from;
+  return Math.round((Date.parse(p.to) - Date.parse(from)) / 86400000) + 1;
+}
+function budLevel(amount, net) {
+  if (!(amount > 0)) return net > 0 ? 'none' : 'ok';
+  if (net >= amount - 0.005) return 'bad';
+  return net >= amount * 0.8 ? 'warn' : 'ok';
+}
+const BUD_COLOR = { ok: 'var(--accent-good)', warn: '#FF9500', bad: 'var(--accent-bad)', none: 'var(--text-secondary)' };
+function budStarted(month) { return !budgetCfg.since || month >= budgetCfg.since; }
+function cashPlanned() { return budR2(budgetCfg.budgets.filter(b => b.kind === 'liquide').reduce((s, b) => s + b.amount, 0)); }
+function cashEnd(month) { return budR2(getAccountOpening(CASH_ID, month) + computeAccountNet(CASH_ID, month).net); }
+function cashNow(month) { return month === currentAutoPeriod() ? budR2(accountBalanceToday(CASH_ID)) : (month > currentAutoPeriod() ? budR2(getAccountOpening(CASH_ID, month) + computeAccountNet(CASH_ID, month).net) : cashEnd(month)); }
+// Argent encore à retirer = ce qui reste à dépenser en liquide − les billets déjà en poche
+function cashInfo(month) {
+  const list = budgetCfg.budgets.filter(b => b.kind === 'liquide');
+  const planned = cashPlanned(), net = budR2(list.reduce((s, b) => s + budgetUse(b, month).net, 0));
+  const wallet = cashAccount() ? cashNow(month) : 0;
+  const legs = (history[month] || []).filter(e => e.isTransfer && e.account === CASH_ID);
+  const withdrawn = budR2(legs.reduce((s, e) => s + (e.type === 'income' ? e.amount : -e.amount), 0));
+  const count = legs.filter(e => e.type === 'income').length;
+  const opening = cashAccount() ? budR2(getAccountOpening(CASH_ID, month)) : 0;
+  const todo = Math.max(0, budR2(planned - net - wallet));
+  const left = Math.max(1, budgetCfg.withdrawals - count);
+  const next = todo < 5 ? 0 : Math.min(Math.ceil(todo / 5) * 5, Math.ceil(todo / left / 5) * 5);
+  return { planned, net, rest: budR2(planned - net), wallet, withdrawn, count, opening, need: Math.max(0, budR2(planned - Math.max(0, opening))), todo, next };
+}
+
+// ----- plan du jour de paie -----
+function cfgPlanActive(month) { return budgetCfg.plan.length > 0 && budStarted(month); }
+function planLineAmount(l, month) {
+  if (l.kind === 'retrait') return cashInfo(month).need;
+  if (l.kind === 'carte') { const b = budgetById(l.budget); return b ? b.amount : l.amount; }
+  return budR2(l.amount + l.temp.filter(t => !t.until || month <= t.until).reduce((s, t) => s + t.amount, 0));
+}
+function transferDest(e, month) {
+  if (e.savingsAccount) return 'sav:' + e.savingsAccount;
+  const p = [month, shiftPeriod(month, 1), shiftPeriod(month, -1)].map(m => (history[m] || []).find(x => x !== e && x.transferId === e.transferId)).find(Boolean);
+  return p ? p.account : '';
+}
+// Cherche un virement déjà inscrit (par le plan, une récurrence, à la main ou par import) qui correspond à source → dest
+function findPlanTransfer(month, source, dest, amount, key, taken) {
+  const list = (history[month] || []).filter(e => e.isTransfer && e.type === 'expense' && e.account === source && !taken.has(e) && transferDest(e, month) === dest);
+  const f = list.find(e => e.planKey === key) || list.find(e => e.recurringId && recurring.some(r => r.id === e.recurringId && r.type === 'transfer' && r.toAccount === dest))
+    || list.filter(e => amountClose(e.amount, amount)).sort((a, b) => Math.abs(a.amount - amount) - Math.abs(b.amount - amount))[0] || null;
+  if (f) taken.add(f);
+  return f;
+}
+function planRecurrence(month, test) {
+  const r = recurring.find(x => recurringIsValid(x) && (x.skips || []).indexOf(month) < 0 && test(x));
+  return r ? { r, date: dateForDayInPeriod(month, r.day) } : null;
+}
+function computeCfgPlan(month) {
+  const src = getPayAccount(), taken = new Set(), today = localToday(), done = budgetCfg.done[month] || {};
+  const lines = budgetCfg.plan.map(l => {
+    const amount = planLineAmount(l, month);
+    const temps = l.kind === 'carte' || l.kind === 'retrait' ? [] : l.temp.filter(t => !t.until || month <= t.until);
+    const o = { key: 'cfg:' + l.id, id: l.id, line: l, kind: l.kind, label: l.label, source: src, dest: l.kind === 'virement' ? l.dest : (l.kind === 'retrait' ? CASH_ID : null), amount, pending: amount,
+      items: [l.detail].concat(temps.map(t => `${t.label} ${fmt2(t.amount)}`)).filter(Boolean), step: String(l.dest).indexOf('sav:') === 0 ? 2 : 1, existing: null, status: 'absent', when: '' };
+    if (l.kind === 'carte') { o.status = 'garde'; o.pending = 0; return o; }
+    if (done[l.id]) { o.status = 'ok'; o.manual = true; o.pending = 0; return o; }
+    if (l.kind === 'retrait') {
+      const c = cashInfo(month);
+      if (amount < 0.005 || c.withdrawn >= amount - 0.005 || c.todo < 5) { o.status = 'ok'; o.pending = 0; o.got = c.withdrawn; o.useless = c.withdrawn < amount - 0.005 || amount < 0.005; }
+      else if (c.withdrawn > 0) { o.status = 'part'; o.got = c.withdrawn; o.pending = budR2(amount - c.withdrawn); }
+      return o;
+    }
+    let e = null, rec = null;
+    if (l.kind === 'virement') {
+      e = findPlanTransfer(month, src, l.dest, amount, o.key, taken);
+      if (!e) rec = planRecurrence(month, r => r.type === 'transfer' && r.account === src && r.toAccount === l.dest);
+    } else {
+      const ok = (x) => !x.isTransfer && !isAdj(x) && x.type === 'expense' && !taken.has(x) && ((l.cat && x.category === l.cat) || l.words.some(w => normTxt(w) && normTxt(x.label).includes(normTxt(w))));
+      e = (history[month] || []).filter(x => ok(x) && (x.planKey === o.key || amountClose(x.amount, amount))).sort((a, b) => Math.abs(a.amount - amount) - Math.abs(b.amount - amount))[0] || null;
+      if (e) taken.add(e); else if (l.cat) rec = planRecurrence(month, r => r.type === 'expense' && r.category === l.cat);
+    }
+    if (e) { o.existing = e; o.pending = 0; o.when = e.date; o.status = e.date > today ? 'prevu' : 'ok'; if (e.planKey === o.key && Math.abs(e.amount - amount) >= 0.005 && l.kind === 'virement') o.status = 'diff'; }
+    else if (rec) { o.status = 'rec'; o.when = rec.date; }
+    return o;
+  });
+  return { src, lines, cfg: true };
+}
+function planEntryDate(month) { const t = localToday(); return month === currentAutoPeriod() ? t : periodBounds(month).from; }
+function planDo(id) {
+  const month = currentMonth, l = computeCfgPlan(month).lines.find(x => x.id === id);
+  if (!l || l.status === 'ok') return;
+  if (l.kind === 'retrait') { openWithdraw(); return; }
+  if (!(l.amount > 0)) { showToast('Montant à 0 : règle-le d\'abord.'); return; }
+  const date = planEntryDate(month);
+  if (isYearLocked(date)) { alert(lockedMsg(date)); return; }
+  if (!history[month]) history[month] = [];
+  if (l.kind === 'virement') {
+    if (!l.dest || l.dest === l.source) { showToast('Choisis d\'abord le compte qui reçoit (⚙️ Régler).'); return; }
+    if (l.dest.indexOf('sav:') === 0 && !ceilingAlert(l.dest.slice(4), l.amount)) return;
+    pushTransfer(month, date, l.label, l.amount, l.source, l.dest, { planKey: l.key });
+  } else {
+    const cat = l.line.cat || 'autre';
+    history[month].push({ date, category: cat, categoryLabel: getCategoryLabel(cat), bucket: getCategoryBucket(cat), label: l.label, amount: l.amount, type: 'expense', account: l.source, accountLabel: accountLabelById(l.source), planKey: l.key });
+  }
+  saveHistory(); budRefresh();
+  showToast(`✓ Inscrit : ${l.label} · ${fmt2(l.amount)}`);
+}
+function planMark(id, on) {
+  const d = budgetCfg.done[currentMonth] = budgetCfg.done[currentMonth] || {};
+  if (on) d[id] = 1; else delete d[id];
+  if (!Object.keys(d).length) delete budgetCfg.done[currentMonth];
+  saveBudgetCfg(); budRefresh();
+}
+function renderCfgPlan(plan) {
+  const box = document.getElementById('plan-box'), summary = document.getElementById('plan-summary'), btn = document.getElementById('plan-apply-btn');
+  const small = (txt, fn) => `<button type="button" class="export-btn sync-secondary bud-mini" onclick="${fn}">${txt}</button>`;
+  const st = (l) => {
+    const id = esc(l.id);
+    if (l.status === 'garde') return '<span class="bud-muted">reste sur le compte</span>';
+    if (l.status === 'ok' && l.useless) return `<span style="color:var(--accent-good);">✓ ${l.got ? fmt2(l.got) + ' retirés, ' : ''}pas d'autre retrait nécessaire</span>`;
+    if (l.status === 'ok') {
+      const real = l.existing && Math.abs(l.existing.amount - l.amount) >= 0.005 ? ` : ${fmt2(l.existing.amount)}` : (l.kind === 'retrait' && l.got ? ` : ${fmt2(l.got)}` : '');
+      return `<span style="color:var(--accent-good);">✓ fait${real}${l.when ? ' le ' + fmtDateFr(l.when) : ''}</span>` + (l.manual ? small('Annuler', `planMark('${id}', false)`) : '');
+    }
+    if (l.status === 'prevu') return `<span class="bud-muted">🔁 inscrit pour le ${fmtDateFr(l.when)}</span>`;
+    if (l.status === 'rec') return `<span class="bud-muted">🔁 automatique le ${fmtDateFr(l.when)}</span>`;
+    if (l.status === 'diff') return `<span style="color:#b9770e;">⚠ inscrit à ${fmt2(l.existing.amount)}</span>`;
+    if (l.status === 'part') return `<span style="color:#b9770e;">${fmt2(l.got)} retirés, reste ${fmt2(l.pending)}</span>` + small('Retirer', `planDo('${id}')`);
+    return '<span class="bud-muted">⏳ à faire</span>' + small(l.kind === 'retrait' ? 'Retirer' : 'Inscrire', `planDo('${id}')`) + small('Déjà fait', `planMark('${id}', true)`);
+  };
+  const arrow = (l) => l.kind === 'virement' ? '→ ' + esc(l.dest ? destLabel(l.dest) : '?') : (l.kind === 'retrait' ? '→ 💶 Liquide' : (l.kind === 'carte' ? '💳 Budget carte' : 'Prélèvement ou paiement'));
+  box.innerHTML = '<div class="plan-row plan-head"><span>Ligne</span><span>Détail</span><span style="text-align:right;">Montant</span><span>État</span></div>' +
+    plan.lines.map(l => `<div class="plan-row" data-plan-key="${esc(l.key)}"><span style="font-weight:600;">${esc(l.label)}</span><span class="bud-muted">${arrow(l)}${l.items.length ? ' · ' + esc(l.items.join(' · ')) : ''}</span><span class="bud-amt">${fmt2(l.amount)}</span><span class="bud-state">${st(l)}</span></div>`).join('');
+  const got = budR2((history[currentMonth] || []).filter(e => !e.isTransfer && !isAdj(e) && e.category === 'salaire').reduce((s, e) => s + (e.type === 'income' ? e.amount : -e.amount), 0));
+  const sal = got > 0 ? got : (items.find(i => i.id === 'salaire') || { value: 0 }).value;
+  const tot = budR2(plan.lines.reduce((s, l) => s + l.amount, 0)), m = budR2(sal - tot);
+  if (summary) summary.innerHTML = `Salaire ${got > 0 ? 'reçu' : 'prévu'} ${fmt2(sal)} − plan ${fmt2(tot)} = <strong style="color:${m < 0 ? 'var(--accent-bad)' : 'var(--accent-good)'};">${fmt2(m)}</strong> de marge sur ${esc(accountLabelById(plan.src))}.`;
+  if (btn) {
+    const todo = plan.lines.filter(l => l.kind === 'virement' && (l.status === 'absent' || l.status === 'diff') && l.amount > 0 && l.dest);
+    btn.disabled = !todo.length; btn.style.opacity = todo.length ? '1' : '0.5';
+    btn.textContent = todo.length ? `Créer / mettre à jour ${todo.length} virement${todo.length > 1 ? 's' : ''}` : 'Aucun virement à créer';
+  }
+}
+
+// ----- jauges -----
+function budBar(b, u, month) {
+  const lv = budStarted(month) ? budLevel(b.amount, u.net) : 'none', col = BUD_COLOR[lv], days = budDaysLeft(month);
+  const pct = b.amount > 0 ? Math.max(0, Math.min(100, u.net / b.amount * 100)) : 0;
+  const right = u.rest < -0.005 ? `dépassé de ${fmt2(-u.rest)}` : `reste ${fmt2(u.rest)}`;
+  const per = days > 0 && u.rest > 0 ? ` · ${fmt2(u.rest / days)} par jour` : '';
+  return `<div class="bud-row" data-budget="${esc(b.id)}" data-level="${lv}"><div class="bud-top"><span>${esc(b.label)}</span><strong style="color:${col};">${right}</strong></div>
+    <div class="bud-bar"><div style="width:${pct}%; background:${col};"></div></div>
+    <div class="bud-muted">${fmt2(u.net)} sur ${fmt2(b.amount)}${u.refund ? ` · remboursé ${fmt2(u.refund)}` : ''}${b.kind === 'liquide' && u.dep - u.cash > 0.005 ? ` · dont carte ${fmt2(u.dep - u.cash)}` : ''}${per}</div></div>`;
+}
+function cashButtons() {
+  return cashAccount() ? '<div class="bud-btns"><button type="button" class="export-btn" onclick="openCount()">🧮 Compter</button><button type="button" class="export-btn sync-secondary" onclick="openWithdraw()">🏧 Retrait</button></div>'
+    : '<div class="bud-btns"><button type="button" class="export-btn" onclick="activateCash()">💶 Créer le compte Liquide</button></div>';
+}
+function budgetsHtml(month, compact) {
+  const liq = budgetCfg.budgets.filter(b => b.kind === 'liquide'), card = budgetCfg.budgets.filter(b => b.kind === 'carte');
+  let h = '';
+  if (!budStarted(month)) h += `<p class="bud-note">Ces montants s'appliquent à partir du cycle ${esc(formatPeriodRange(budgetCfg.since, cycleStartDay))}. Avant, les jauges sont indicatives.</p>`;
+  h += '<h3 class="bud-h">💶 Liquide</h3>';
+  if (cashAccount()) {
+    const c = cashInfo(month), days = budDaysLeft(month), cur = month === currentAutoPeriod();
+    h += `<div class="bud-top"><span>${cur ? 'Billets en poche (calculé)' : 'Billets en fin de cycle'}</span><strong>${fmt2(c.wallet)}</strong></div>`;
+    if (liq.length > 1) h += budBar({ id: '_liquide', label: 'Total liquide', amount: c.planned, kind: 'x' }, { net: c.net, rest: c.rest, refund: 0, dep: 0, cash: 0 }, month);
+    h += liq.map(b => budBar(b, budgetUse(b, month), month)).join('');
+    if (cur && budStarted(month) && c.planned > 0) h += `<p class="bud-note">${c.next > 0 ? `Prochain retrait conseillé : <strong>${fmt2(c.next)}</strong>.` : 'Pas de retrait nécessaire.'}</p>`;
+    if (cur && days > 0 && days <= 7 && c.planned > 0) { const w = Math.max(0, c.wallet), n = Math.max(0, budR2(c.planned - w)); h += `<p class="bud-note">Fin de cycle : garde tes ${fmt2(w)}. Au prochain cycle, retire <strong>${fmt2(n)}</strong> au lieu de ${fmt2(c.planned)}.</p>`; }
+  } else h += '<p class="bud-muted">Le compte « Liquide » n\'existe pas encore.</p>';
+  h += cashButtons();
+  if (card.length) h += '<h3 class="bud-h">💳 Budgets carte</h3>' + card.map(b => budBar(b, budgetUse(b, month), month)).join('');
+  if (!budgetCfg.budgets.length && !compact) h += '<p class="bud-muted">Aucun budget réglé : ouvre « ⚙️ Régler » ou importe ton fichier de préréglage (Réglages → Fichier de rapprochement).</p>';
+  return h;
+}
+function budRefundRows() { return (history[currentMonth] || []).filter(e => !e.isTransfer && !isAdj(e) && e.category === 'remboursement'); }
+function budSetRefund(i, v) { const e = budRefundRows()[i]; if (!e) return; if (v) e.budget = v; else delete e.budget; saveHistory(); budRefresh(); }
+function budRefundsHtml() {
+  const rows = budRefundRows();
+  if (!rows.length || !budgetCfg.budgets.length) return '';
+  const free = rows.filter(e => { const r = refundBudget(e); return !r.id && !r.none; }).length;
+  return `<details class="bud-det" id="bud-refunds"><summary>↩️ Remboursements${free ? ` (${free} non rattaché${free > 1 ? 's' : ''})` : ''}</summary>` + rows.map((e, i) => {
+    const r = refundBudget(e), auto = budgetCfg.budgets.find(b => b.id === r.id);
+    return `<div class="bud-top" style="align-items:center; margin:6px 0;"><span>${fmtDateFr(e.date)} · ${esc(e.label || '')} · ${e.type === 'income' ? '+' : '−'}${fmt2(e.amount)}</span><select aria-label="Budget de ce remboursement" onchange="budSetRefund(${i}, this.value)">
+      <option value="">${r.auto && auto ? 'Auto : ' + esc(auto.label) : 'À rattacher'}</option>${budgetCfg.budgets.map(b => `<option value="${esc(b.id)}" ${!r.auto && r.id === b.id ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}<option value="aucun" ${r.none ? 'selected' : ''}>Aucun budget</option></select></div>`;
+  }).join('') + '</details>';
+}
+function renderBudgets() {
+  const root = document.getElementById('budgets-root');
+  if (!root) return;
+  const open = (document.getElementById('bud-refunds') || {}).open;
+  root.innerHTML = budgetsHtml(currentMonth) + budRefundsHtml();
+  if (open && document.getElementById('bud-refunds')) document.getElementById('bud-refunds').open = true;
+}
+
+// ----- fenêtres Compter et Retrait -----
+function openBudSheet(title, html) {
+  document.getElementById('bud-title').textContent = title;
+  document.getElementById('bud-body').innerHTML = html;
+  const s = document.getElementById('bud-sheet');
+  s.classList.add('show'); s.setAttribute('aria-hidden', 'false'); document.body.classList.add('qa-lock');
+  const i = document.querySelector('#bud-body input'); if (i) setTimeout(() => { try { i.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 60);
+}
+function closeBudSheet() { const s = document.getElementById('bud-sheet'); s.classList.remove('show'); s.setAttribute('aria-hidden', 'true'); document.body.classList.remove('qa-lock'); }
+function countCats() {
+  const ids = []; budgetCfg.budgets.filter(b => b.kind === 'liquide').forEach(b => b.cats.forEach(c => { if (ids.indexOf(c) < 0) ids.push(c); }));
+  return ids.length ? ids : (items.some(i => i.id === 'sorties') ? ['sorties'] : ['autre']);
+}
+function openCount() {
+  if (!cashAccount()) { activateCash(); return; }
+  const exp = budR2(accountBalanceToday(CASH_ID));
+  openBudSheet('Compter mes billets', `<p class="sync-help">D'après l'appli, tu devrais avoir <strong>${fmt2(exp)}</strong>.</p>
+    <label class="sync-field" for="count-val">Ce qui te reste, en €</label><input id="count-val" class="sync-input" inputmode="decimal" autocomplete="off" oninput="countPreview()">
+    <label class="sync-field" for="count-cat">Dépense à inscrire en</label><select id="count-cat" class="sync-input">${countCats().map(c => `<option value="${esc(c)}">${esc(getCategoryLabel(c))}</option>`).join('')}</select>
+    <p id="count-res" class="bud-note" aria-live="polite"></p>
+    <button type="button" class="export-btn bud-go" id="count-go" onclick="applyCount()" disabled>Enregistrer</button>`);
+}
+function countDiff() { const v = bpParse((document.getElementById('count-val') || {}).value || ''); return v === null || v < 0 ? null : budR2(accountBalanceToday(CASH_ID) - v); }
+function countPreview() {
+  const d = countDiff(), r = document.getElementById('count-res');
+  document.getElementById('count-go').disabled = d === null;
+  r.textContent = d === null ? '' : (d > 0 ? `Dépense inscrite : ${fmt2(d)}.` : (d < 0 ? `Tu as ${fmt2(-d)} de plus que prévu : l'appli inscrira un ajustement, hors budget.` : 'Le compte est juste : rien à inscrire.'));
+}
+function applyCount() {
+  const d = countDiff(), date = localToday();
+  if (d === null) return;
+  if (isYearLocked(date)) { alert(lockedMsg(date)); return; }
+  const cat = document.getElementById('count-cat').value;
+  if (d < 0) { closeBudSheet(); settleGap(CASH_ID, -d, date, budRefresh); return; }
+  closeBudSheet();
+  if (d === 0) { showToast('✓ Le compte est juste.'); return; }
+  const p = getPeriodKey(date, cycleStartDay), e = { date, category: cat, categoryLabel: getCategoryLabel(cat), bucket: getCategoryBucket(cat), label: 'Dépenses en liquide (comptage)', amount: d, type: 'expense', account: CASH_ID, accountLabel: accountLabelById(CASH_ID) };
+  (history[p] = history[p] || []).push(e);
+  saveHistory(); budRefresh();
+  showToast(`✓ ${fmt2(d)} inscrits en ${getCategoryLabel(cat)}.`, 'Annuler', () => { history[p] = (history[p] || []).filter(x => x !== e); saveHistory(); budRefresh(); hideToast(); }, 8000);
+}
+function openWithdraw() {
+  if (!cashAccount()) { activateCash(); return; }
+  const month = currentAutoPeriod(), c = cashInfo(month), src = getPayAccount();
+  openBudSheet('Retrait de liquide', `<p class="sync-help">Un retrait est un virement vers « Liquide », pas une dépense.</p>
+    <label class="sync-field" for="wd-val">Montant retiré, en €</label><input id="wd-val" class="sync-input" inputmode="decimal" autocomplete="off" value="${budStarted(month) && c.next > 0 ? String(c.next).replace('.', ',') : ''}">
+    <label class="sync-field" for="wd-src">Depuis</label><select id="wd-src" class="sync-input">${checkingAccounts.filter(a => a.id !== CASH_ID).map(a => `<option value="${esc(a.id)}" ${a.id === src ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select>
+    <label class="sync-field" for="wd-date">Date</label><input id="wd-date" class="sync-input" type="date" value="${localToday()}">
+    <button type="button" class="export-btn bud-go" onclick="applyWithdraw()">Enregistrer le retrait</button>`);
+}
+function applyWithdraw() {
+  const v = bpParse(document.getElementById('wd-val').value), date = document.getElementById('wd-date').value, src = document.getElementById('wd-src').value;
+  if (v === null || v <= 0) { alert('Indique le montant retiré.'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('Indique la date du retrait.'); return; }
+  if (isYearLocked(date)) { alert(lockedMsg(date)); return; }
+  const tid = pushTransfer(getPeriodKey(date, cycleStartDay), date, 'Retrait de liquide', budR2(v), src, CASH_ID, {});
+  saveHistory(); closeBudSheet(); budRefresh();
+  showToast(`✓ Retrait de ${fmt2(budR2(v))} inscrit.`, 'Annuler', () => { removeTransfer(tid); saveHistory(); budRefresh(); hideToast(); }, 8000);
+}
+
+// ----- bilan 50/30/20 -----
+const BUD_CLASSES = { besoins: 'Besoins', envies: 'Envies', epargne: 'Épargne' };
+function classOfCategory(id) {
+  if (budgetCfg.classes[id]) return budgetCfg.classes[id];
+  const it = items.find(i => i.id === id);
+  if (it && it.type === 'savings') return 'epargne';
+  if (['transport', 'frais-bancaire', 'charges'].includes(id)) return 'besoins';
+  if (['sorties', 'cadeau', 'maison', 'vetements', 'commandes'].includes(id)) return 'envies';
+  if (['logement', 'fixes', 'courses', 'pension', 'tresoImmo', 'sante'].includes((it && it.bucket) || id)) return 'besoins';
+  return 'nc';
+}
+function bilan503(month) {
+  const r = { income: 0, besoins: 0, envies: 0, epargne: 0, nc: 0, savIn: 0, savOut: 0 };
+  (history[month] || []).forEach(e => {
+    if (e.isTransfer) { if (e.savingsAccount) { if (e.type === 'expense') r.savIn += e.amount; else r.savOut += e.amount; } return; }
+    if (isAdj(e)) return;
+    const it = items.find(i => i.id === e.category), s = e.type === 'expense' ? e.amount : -e.amount;
+    if ((it && it.type === 'income') || (e.type === 'income' && !it && e.category !== 'remboursement')) { r.income -= s; return; }
+    const rb = refundBudget(e).id, b = rb ? budgetById(rb) : null;
+    r[classOfCategory(b && b.cats.length ? b.cats[0] : e.category)] += s;
+  });
+  r.epargne += r.savIn - r.savOut;
+  Object.keys(r).forEach(k => { r[k] = budR2(r[k]); });
+  r.rest = budR2(r.income - r.besoins - r.envies - r.epargne - r.nc);
+  return r;
+}
+function renderBilan503() {
+  const root = document.getElementById('b503-root');
+  if (!root) return;
+  const r = bilan503(currentMonth), pct = (v) => r.income > 0 ? Math.round(v / r.income * 100) : 0;
+  const row = (k, target) => {
+    const v = r[k], p = pct(v), good = k === 'epargne' ? p >= target : p <= target, col = r.income > 0 ? (good ? 'var(--accent-good)' : '#FF9500') : 'var(--text-secondary)';
+    return `<div class="bud-row"><div class="bud-top"><span>${BUD_CLASSES[k]} <span class="bud-muted">repère ${target} %</span></span><strong style="color:${col};">${p} % · ${fmt2(v)}</strong></div><div class="bud-bar" style="position:relative;"><div style="width:${Math.max(0, Math.min(100, p))}%; background:${col};"></div><i style="left:${target}%;"></i></div></div>`;
+  };
+  const line = (t, v) => `<div class="bud-top bud-muted" style="padding:3px 0;"><span>${t}</span><span>${pct(v)} % · ${fmt2(v)}</span></div>`;
+  root.innerHTML = `<p class="bud-muted" style="margin:0 0 8px;">Revenus du cycle : <strong>${fmt2(r.income)}</strong>. Les opérations déjà inscrites à une date future sont comptées.</p>` + row('besoins', 50) + row('envies', 30) + row('epargne', 20)
+    + `<p class="bud-muted" style="margin:0 0 8px;">Épargne nette : ${fmt2(r.savIn)} versés − ${fmt2(r.savOut)} retirés.</p>` + (Math.abs(r.nc) >= 0.005 ? line('Non classé', r.nc) : '') + line(r.rest < 0 ? 'Dépensé en trop' : 'Pas encore dépensé', r.rest);
+}
+
+// ----- réglages dans l'appli -----
+const budNum = (v) => { const n = bpParse(v); return n === null || n < 0 ? 0 : budR2(n); };
+const budShow = (n) => String(budR2(n)).replace('.', ',');
+function budSaveView() { saveBudgetCfg(); budRefresh(); }
+function budSet(i, k, v) {
+  const b = budgetCfg.budgets[i]; if (!b) return;
+  if (k === 'amount') b.amount = budNum(v);
+  else if (k === 'words') b.words = String(v).split(',').map(s => s.trim()).filter(Boolean);
+  else if (k === 'kind') b.kind = v === 'liquide' ? 'liquide' : 'carte';
+  else if (k === 'label') b.label = String(v).trim() || b.label;
+  budSaveView();
+}
+function budCat(i, id, on) { const b = budgetCfg.budgets[i]; if (!b) return; b.cats = b.cats.filter(c => c !== id); if (on) { budgetCfg.budgets.forEach(x => { x.cats = x.cats.filter(c => c !== id); }); b.cats.push(id); } budSaveView(); renderBudEditor(); }
+function budAdd() { budgetCfg.budgets.push({ id: budId('b'), label: 'Nouveau budget', kind: 'carte', amount: 0, cats: [], words: [] }); budSaveView(); renderBudEditor(); }
+function budDel(i) { const b = budgetCfg.budgets[i]; if (!b || !confirm(`Supprimer le budget « ${b.label} » ? Tes opérations sont conservées.`)) return; budgetCfg.budgets.splice(i, 1); budgetCfg.plan = budgetCfg.plan.filter(l => !(l.kind === 'carte' && l.budget === b.id)); budSaveView(); renderBudEditor(); }
+function planSet(i, k, v) {
+  const l = budgetCfg.plan[i]; if (!l) return;
+  if (k === 'amount') l.amount = budNum(v); else if (k === 'label') l.label = String(v).trim() || l.label; else l[k] = String(v);
+  budSaveView(); if (k === 'kind') renderBudEditor();
+}
+function planAdd() { budgetCfg.plan.push({ id: budId('l'), label: 'Nouvelle ligne', kind: 'virement', amount: 0, dest: '', cat: '', budget: '', detail: '', words: [], temp: [] }); budSaveView(); renderBudEditor(); }
+function planDel(i) { const l = budgetCfg.plan[i]; if (!l || !confirm(`Supprimer « ${l.label} » du plan ?`)) return; budgetCfg.plan.splice(i, 1); budSaveView(); renderBudEditor(); }
+function planTemp(i, j, k, v) { const t = (budgetCfg.plan[i] || { temp: [] }).temp[j]; if (!t) return; t[k] = k === 'amount' ? budNum(v) : String(v); budSaveView(); }
+function planTempAdd(i) { budgetCfg.plan[i].temp.push({ label: 'Ajout temporaire', amount: 0, until: currentMonth }); budSaveView(); renderBudEditor(); }
+function planTempDel(i, j) { budgetCfg.plan[i].temp.splice(j, 1); budSaveView(); renderBudEditor(); }
+function budClass(id, v) { if (v) budgetCfg.classes[id] = v; else delete budgetCfg.classes[id]; budSaveView(); }
+function budGlobal(k, v) { if (k === 'since') budgetCfg.since = /^\d{4}-\d{2}$/.test(v) ? v : ''; else budgetCfg.withdrawals = Math.min(8, Math.max(1, parseInt(v, 10) || 1)); budSaveView(); }
+function renderBudEditor() {
+  const root = document.getElementById('bud-editor');
+  if (!root) return;
+  const opened = new Set(Array.from(root.querySelectorAll('details[open]')).map(d => d.dataset.k));
+  const cats = items.filter(i => i.type === 'expense'), opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
+  const f = (label, inner) => `<label class="bud-f"><span>${label}</span>${inner}</label>`;
+  const det = (k, t, inner) => `<details class="bud-det" data-k="${esc(k)}" ${opened.has(k) ? 'open' : ''}><summary>${t}</summary>${inner}</details>`;
+  let h = `<div class="bud-grid">${f('Appliquer à partir du cycle de', `<input type="month" value="${esc(budgetCfg.since)}" onchange="budGlobal('since', this.value)">`)}${f('Retraits par cycle', `<input type="number" min="1" max="8" value="${budgetCfg.withdrawals}" onchange="budGlobal('withdrawals', this.value)">`)}</div>`;
+  h += '<h3 class="bud-h">Budgets</h3>' + budgetCfg.budgets.map((b, i) => det('b' + b.id, `${b.kind === 'liquide' ? '💶' : '💳'} ${esc(b.label)}`, `<div class="bud-grid">
+      ${f('Nom', `<input value="${esc(b.label)}" onchange="budSet(${i},'label',this.value)">`)}${f('Montant par cycle', `<input inputmode="decimal" value="${budShow(b.amount)}" onchange="budSet(${i},'amount',this.value)">`)}
+      ${f('Type', `<select onchange="budSet(${i},'kind',this.value)">${opt('liquide', 'Liquide', b.kind)}${opt('carte', 'Budget carte', b.kind)}</select>`)}${f('Remboursements reconnus (mots, séparés par des virgules)', `<input value="${esc(b.words.join(', '))}" onchange="budSet(${i},'words',this.value)">`)}</div>
+      <p class="bud-muted" style="margin:8px 0 4px;">Catégories comptées :</p><div class="bud-cats">${cats.map(c => `<label><input type="checkbox" ${b.cats.indexOf(c.id) > -1 ? 'checked' : ''} onchange="budCat(${i},'${esc(c.id)}',this.checked)"> ${esc(c.label)}</label>`).join('')}</div>
+      <button type="button" class="export-btn sync-danger bud-mini" onclick="budDel(${i})">Supprimer</button>`)).join('') + '<button type="button" class="export-btn sync-secondary" onclick="budAdd()">＋ Ajouter un budget</button>';
+  const dests = checkingAccounts.filter(a => a.id !== getPayAccount()).map(a => ({ v: a.id, t: a.label })).concat(savingsAccounts.map(a => ({ v: 'sav:' + a.id, t: '💰 ' + a.label })));
+  h += '<h3 class="bud-h">Plan du jour de paie</h3>' + budgetCfg.plan.map((l, i) => {
+    let extra = '';
+    if (l.kind === 'virement') extra = f('Vers', `<select onchange="planSet(${i},'dest',this.value)">${opt('', '— choisir —', l.dest)}${dests.map(d => opt(d.v, d.t, l.dest)).join('')}</select>`);
+    if (l.kind === 'depense') extra = f('Catégorie', `<select onchange="planSet(${i},'cat',this.value)">${opt('', '— choisir —', l.cat)}${cats.map(c => opt(c.id, c.label, l.cat)).join('')}</select>`);
+    if (l.kind === 'carte') extra = f('Budget carte', `<select onchange="planSet(${i},'budget',this.value)">${opt('', '— choisir —', l.budget)}${budgetCfg.budgets.filter(b => b.kind === 'carte').map(b => opt(b.id, b.label, l.budget)).join('')}</select>`);
+    const own = l.kind === 'virement' || l.kind === 'depense';
+    return det('l' + l.id, `${esc(l.label)} <span class="bud-muted">${fmt2(planLineAmount(l, currentMonth))}</span>`, `<div class="bud-grid">${f('Nom', `<input value="${esc(l.label)}" onchange="planSet(${i},'label',this.value)">`)}
+      ${f('Type', `<select onchange="planSet(${i},'kind',this.value)">${opt('virement', 'Virement', l.kind)}${opt('depense', 'Prélèvement ou paiement', l.kind)}${opt('retrait', 'Retrait de liquide', l.kind)}${opt('carte', 'Budget carte', l.kind)}</select>`)}
+      ${own ? f('Montant', `<input inputmode="decimal" value="${budShow(l.amount)}" onchange="planSet(${i},'amount',this.value)">`) : ''}${extra}${own ? f('Détail', `<input value="${esc(l.detail)}" onchange="planSet(${i},'detail',this.value)">`) : ''}</div>
+      ${l.kind === 'retrait' ? '<p class="bud-muted">Montant calculé : budgets Liquide moins les billets qui restent.</p>' : ''}${l.kind === 'carte' ? '<p class="bud-muted">Montant repris du budget carte.</p>' : ''}
+      ${own ? l.temp.map((t, j) => `<div class="bud-grid">${f('En plus, pour', `<input value="${esc(t.label)}" onchange="planTemp(${i},${j},'label',this.value)">`)}${f('Montant', `<input inputmode="decimal" value="${budShow(t.amount)}" onchange="planTemp(${i},${j},'amount',this.value)">`)}${f('Jusqu\'au cycle de', `<input type="month" value="${esc(t.until)}" onchange="planTemp(${i},${j},'until',this.value)">`)}<button type="button" class="export-btn sync-danger bud-mini" onclick="planTempDel(${i},${j})">Retirer</button></div>`).join('') + `<button type="button" class="export-btn sync-secondary bud-mini" onclick="planTempAdd(${i})">＋ Montant temporaire</button>` : ''}
+      <button type="button" class="export-btn sync-danger bud-mini" onclick="planDel(${i})">Supprimer</button>`);
+  }).join('') + '<button type="button" class="export-btn sync-secondary" onclick="planAdd()">＋ Ajouter une ligne</button>';
+  h += '<h3 class="bud-h">Bilan 50/30/20</h3>' + det('classes', 'Classer mes catégories', `<div class="bud-grid">${cats.concat([{ id: 'autre', label: 'Autre' }]).map(c => { const cur = classOfCategory(c.id); return f(esc(c.label), `<select onchange="budClass('${esc(c.id)}',this.value)">${cur === 'nc' ? opt('', 'Non classé', '') : ''}${Object.keys(BUD_CLASSES).map(k => opt(k, BUD_CLASSES[k], cur)).join('')}</select>`); }).join('')}</div>`);
+  root.innerHTML = h;
+}
+
+// ----- préréglage par fichier (sections « comptes », « categories » et « budgets » du fichier de rapprochement) -----
+function budCatId(name) { const n = normTxt(name); const it = items.find(i => i.id === name || normTxt(i.label) === n); return it ? it.id : ''; }
+function budDestId(name) {
+  const c = rapAccId(name); if (c) return c;
+  const n = normTxt(name), s = savingsAccounts.find(a => normTxt(a.id) === n || normTxt(a.label) === n);
+  return s ? 'sav:' + s.id : '';
+}
+function budPresetMissing(b, newCats) {
+  const miss = [], ok = (c) => budCatId(c) || newCats.some(n => normTxt(n) === normTxt(c));
+  (b.liquide || []).concat(b.carte || []).forEach(x => (x.categories || []).forEach(c => { if (!ok(c)) miss.push('catégorie ' + c); }));
+  (b.plan || []).forEach(l => { if (l.type === 'virement' && !budDestId(l.vers)) miss.push('compte ' + l.vers); if (l.type === 'depense' && l.categorie && !ok(l.categorie)) miss.push('catégorie ' + l.categorie); });
+  Object.keys(b.classes || {}).forEach(c => { if (!ok(c)) miss.push('catégorie ' + c); });
+  return Array.from(new Set(miss));
+}
+function budFromPreset(b) {
+  const slug = (t) => normTxt(t).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const mk = (x, kind) => ({ id: slug(x.libelle), label: x.libelle, kind, amount: x.montant, cats: (x.categories || []).map(budCatId).filter(Boolean), words: x.remboursements || [] });
+  const classes = {}; Object.keys(b.classes || {}).forEach(c => { const id = budCatId(c); if (id) classes[id] = b.classes[c]; });
+  return normalizeBudgetCfg({ since: b.debut, withdrawals: b.retraits, classes, done: budgetCfg.done,
+    budgets: (b.liquide || []).map(x => mk(x, 'liquide')).concat((b.carte || []).map(x => mk(x, 'carte'))),
+    plan: (b.plan || []).map(l => ({ id: slug(l.libelle), label: l.libelle, kind: l.type, amount: l.montant, dest: l.type === 'virement' ? budDestId(l.vers) : '', cat: l.categorie ? budCatId(l.categorie) : '', budget: l.budget ? slug(l.budget) : '', detail: l.detail || '', words: l.mots || [],
+      temp: (l.temporaires || []).map(t => ({ label: t.libelle, amount: t.montant, until: t.fin })) })) });
+}
+function rapPresetRows(d) {
+  const rows = [], cats = (d.categories || []).map(c => c.libelle);
+  (d.comptes || []).forEach(c => { const isCash = normTxt(c.libelle) === CASH_ID, has = isCash ? !!cashAccount() : true; rows.push({ kind: 'cfg', what: 'acct', checked: !has, disabled: has, text: `Compte « ${esc(c.libelle)} »`, note: !isCash ? 'Seul le compte Liquide peut être créé par fichier.' : (has ? 'Existe déjà.' : 'Nouveau compte, solde de départ 0 €.') }); });
+  (d.categories || []).forEach(c => { const has = !!budCatId(c.libelle), g = groups.find(x => x.type === 'expense' && normTxt(x.title) === normTxt(c.groupe)) || groups.find(x => x.type === 'expense'); rows.push({ kind: 'cfg', what: 'cat', c, checked: !has && !!g, disabled: has || !g, text: `Catégorie « ${esc(c.libelle)} »`, note: has ? 'Existe déjà.' : (g ? 'Dans « ' + esc(g.title) + ' ».' : 'Aucun groupe de dépenses.') }); });
+  if (d.budgets) {
+    const miss = budPresetMissing(d.budgets, cats), n = (d.budgets.liquide || []).length + (d.budgets.carte || []).length, p = (d.budgets.plan || []).length;
+    rows.push({ kind: 'cfg', what: 'bud', b: d.budgets, checked: true, disabled: false, text: `Réglages : ${n} budgets et ${p} lignes du jour de paie`, note: (miss.length ? '⚠️ Introuvable, à compléter ensuite : ' + esc(miss.join(', ')) + '. ' : '') + (budgetCfgEmpty() ? '' : 'Remplace tes réglages de budgets actuels.') });
+  }
+  return rows;
+}
+function rapApplyPreset(p) {
+  if (p.what === 'acct') createCashAccount();
+  if (p.what === 'cat' && !budCatId(p.c.libelle)) { const g = groups.find(x => x.type === 'expense' && normTxt(x.title) === normTxt(p.c.groupe)) || groups.find(x => x.type === 'expense'); if (g) { addItemToGroup(g, p.c.libelle); renderExpenseCategoryOptions(); } }
+  if (p.what === 'bud') { budgetCfg = budFromPreset(p.b); saveBudgetCfg(); renderBudEditor(); }
+}
+
 // ---------- fichier de rapprochement : ajouts, suppressions, corrections, soldes d'ouverture ----------
 // Un fichier .json (format « budget-rapprochement-v1 ») décrit ce qu'il faut ajouter, supprimer ou corriger.
 // Rien n'est appliqué sans un aperçu : chaque ligne se coche/décoche, les doublons sont signalés, un point de restauration est créé avant.
@@ -6810,7 +7317,7 @@ function rapDesc(e) {
   return `${fmtDateFr(e.date)} · ${esc(e.label || 'sans libellé')} · ${e.type === 'income' ? '+' : '−'}${fmt2(e.amount)} · ${esc(rapAccLabel(e.account))}`;
 }
 function rapBuildPlan(d) {
-  const plan = [], taken = new Set();
+  const plan = rapPresetRows(d), taken = new Set();
   const dels = (d.suppressions || []).map(t => { const f = rapFind(t, taken); if (f) taken.add(f.e); return { t, f }; });
   const gone = new Set();
   dels.forEach(x => { if (x.f) { if (x.f.e.isTransfer) rapEntries().forEach(y => { if (y.e.transferId === x.f.e.transferId) gone.add(y.e); }); else gone.add(x.f.e); } });
@@ -6832,6 +7339,7 @@ function rapBuildPlan(d) {
   });
   (d.modifications || []).forEach(m => {
     const f = rapFind(m.cible || {}, taken);
+    if (f) taken.add(f.e); // deux corrections ne visent jamais la même ligne
     const ch = m.changements || {};
     const parts = [];
     const done = f && (!ch.date || f.e.date === ch.date) && (ch.montant == null || rapR2(f.e.amount) === rapR2(Math.abs(ch.montant)))
@@ -6884,7 +7392,7 @@ function closeRapSheet() {
 function rapFlagOnly() { return document.getElementById('rap-mode').value === 'flag'; }
 function renderRapRows() {
   const box = document.getElementById('rap-rows');
-  const groups = [['add', '➕ À ajouter'], ['del', '🗑️ Doublons / erreurs à supprimer'], ['edit', '✏️ À corriger'], ['open', '⚖️ Soldes d\'ouverture'], ['skip', '🔁 Opérations récurrentes']];
+  const groups = [['cfg', '⚙️ Budgets'], ['add', '➕ À ajouter'], ['del', '🗑️ Doublons / erreurs à supprimer'], ['edit', '✏️ À corriger'], ['open', '⚖️ Soldes d\'ouverture'], ['skip', '🔁 Opérations récurrentes']];
   const flag = rapFlagOnly();
   let html = '';
   groups.forEach(([k, title]) => {
@@ -6906,17 +7414,18 @@ function rapToggle(i, v) { rapPlan[i].checked = v; renderRapRows(); }
 function rapSelectAll(v) { rapPlan.forEach(p => { if (!p.disabled) p.checked = v; }); renderRapRows(); }
 function rapActive(p) { return p.checked && !p.disabled && !(p.kind === 'del' && rapFlagOnly()); }
 function updateRapCount() {
-  const c = { add: 0, del: 0, edit: 0, open: 0, skip: 0 };
+  const c = { add: 0, del: 0, edit: 0, open: 0, skip: 0, cfg: 0 };
   rapPlan.forEach(p => { if (rapActive(p)) c[p.kind]++; });
   const flagged = rapPlan.filter(p => p.kind === 'del' && !p.disabled).length;
-  document.getElementById('rap-count').textContent = `${c.add} ajout(s) · ${c.del} suppression(s) · ${c.edit} correction(s) · ${c.open} solde(s) · ${c.skip} récurrence(s)` + (rapFlagOnly() && flagged ? ` — ${flagged} doublon(s) signalé(s), rien n'est supprimé` : '');
-  document.getElementById('rap-go').disabled = (c.add + c.del + c.edit + c.open + c.skip) === 0;
+  document.getElementById('rap-count').textContent = `${c.cfg ? c.cfg + ' réglage(s) · ' : ''}${c.add} ajout(s) · ${c.del} suppression(s) · ${c.edit} correction(s) · ${c.open} solde(s) · ${c.skip} récurrence(s)` + (rapFlagOnly() && flagged ? ` — ${flagged} doublon(s) signalé(s), rien n'est supprimé` : '');
+  document.getElementById('rap-go').disabled = (c.add + c.del + c.edit + c.open + c.skip + c.cfg) === 0;
 }
 function rapApply() {
   const todo = rapPlan.filter(rapActive);
   if (!todo.length) return;
   createRestorePoint('Avant fichier de rapprochement', { force: true });
-  const tidMap = {}, res = { add: 0, del: 0, edit: 0, open: 0, skip: 0, locked: 0 };
+  const tidMap = {}, res = { add: 0, del: 0, edit: 0, open: 0, skip: 0, locked: 0, cfg: 0 };
+  todo.filter(p => p.kind === 'cfg').forEach(p => { rapApplyPreset(p); res.cfg++; });
   // 1) deletions and edits are done on the entries found at preview time
   todo.filter(p => p.kind === 'del').forEach(p => {
     const e = p.found.e;
@@ -6971,7 +7480,7 @@ function rapApply() {
   saveHistory();
   closeRapSheet();
   try { renderMonthLabel(); renderExpenseList(); updateCharts(); renderPage(activePage); } catch (e) { console.warn(e); }
-  showToast(`✅ ${res.add} ajoutée(s), ${res.del} supprimée(s), ${res.edit} corrigée(s), ${res.open} solde(s), ${res.skip} récurrence(s).${res.locked ? ' ' + res.locked + ' ignorée(s) (année verrouillée).' : ''} Point de restauration créé avant.`, null, null, 9000);
+  showToast(`✅ ${res.cfg ? res.cfg + ' réglage(s), ' : ''}${res.add} ajoutée(s), ${res.del} supprimée(s), ${res.edit} corrigée(s), ${res.open} solde(s), ${res.skip} récurrence(s).${res.locked ? ' ' + res.locked + ' ignorée(s) (année verrouillée).' : ''} Point de restauration créé avant.`, null, null, 9000);
 }
 function importRapprochement(input) {
   const file = input.files && input.files[0];
@@ -7742,8 +8251,9 @@ function getPayAccount() {
 
 function computePayPlan(month) {
   month = month || currentMonth;
+  if (cfgPlanActive(month)) return computeCfgPlan(month);
   const src = getPayAccount();
-  const lines = [];
+  const lines = [], taken = new Set();
   const add = (source, dest, item) => {
     let l = lines.find(x => x.source === source && x.dest === dest);
     if (!l) {
@@ -7765,9 +8275,12 @@ function computePayPlan(month) {
   lines.sort((a, b) => a.step - b.step);
   lines.forEach(l => {
     l.amount = Math.round(l.amount * 100) / 100;
-    const out = (history[month] || []).find(e => e.isTransfer && e.type === 'expense' && e.planKey === l.key);
+    const out = findPlanTransfer(month, l.source, l.dest, l.amount, l.key, taken);
     l.existing = out || null;
-    l.status = !out ? 'absent' : (Math.abs(out.amount - l.amount) < 0.005 ? 'ok' : 'diff');
+    l.pending = l.amount;
+    // un virement déjà inscrit par une récurrence, à la main ou par import compte comme fait : ne jamais le créer deux fois
+    if (out) l.status = out.planKey === l.key && Math.abs(out.amount - l.amount) >= 0.005 ? 'diff' : 'ok';
+    else l.status = planRecurrence(month, r => r.type === 'transfer' && r.account === l.source && r.toAccount === l.dest) ? 'rec' : 'absent';
   });
   return { src, lines };
 }
@@ -7785,6 +8298,7 @@ function renderPayPlan() {
     sel.value = plan.src;
     sel.onchange = () => { payAccount = sel.value; saveSettings(); renderPayPlan(); renderAccountPanels(); renderReconTable(); };
   }
+  if (plan.cfg) { renderCfgPlan(plan); return; }
   box.innerHTML = '';
   const summary = document.getElementById('plan-summary');
   const btn = document.getElementById('plan-apply-btn');
@@ -7815,7 +8329,8 @@ function renderPayPlan() {
     amt.style.cssText = 'text-align:right; font-weight:600;';
     amt.textContent = fmt(l.amount);
     const st = document.createElement('span');
-    if (l.status === 'ok') { st.textContent = '✓ créé'; st.style.color = 'var(--accent-good)'; }
+    if (l.status === 'rec') { st.textContent = '🔁 automatique (récurrence)'; st.style.color = 'var(--text-secondary)'; }
+    else if (l.status === 'ok') { st.textContent = Math.abs(l.existing.amount - l.amount) < 0.005 ? '✓ créé' : `✓ déjà inscrit : ${fmt2(l.existing.amount)}`; st.style.color = 'var(--accent-good)'; }
     else if (l.status === 'diff') { st.textContent = `⚠ créé à ${fmt(l.existing.amount)} : à mettre à jour`; st.style.color = '#b9770e'; }
     else { st.textContent = '⏳ pas encore créé'; st.style.color = 'var(--text-secondary)'; }
     [route, its, amt, st].forEach(c => row.appendChild(c));
@@ -7834,7 +8349,7 @@ function renderPayPlan() {
     summary.innerHTML = `Sur <strong>${esc(accountLabelById(plan.src))}</strong> : ${fmt(incomeTotal)} de revenus − ${fmt(outFromSrc)} virés − ${fmt(direct)} de dépenses payées directement = <strong style="color:${m < 0 ? 'var(--accent-bad)' : 'var(--accent-good)'};">${fmt(m)}</strong> de marge. Date prévue des virements : ${fmtDateFr(dateForDayInPeriod(currentMonth, cycleStartDay))}.`;
   }
   if (btn) {
-    const todo = plan.lines.filter(l => l.status !== 'ok').length;
+    const todo = plan.lines.filter(l => l.status === 'absent' || l.status === 'diff').length;
     btn.disabled = todo === 0;
     btn.style.opacity = todo === 0 ? '0.5' : '1';
     btn.textContent = todo === 0 ? 'Tous les virements du plan sont à jour' : `Créer / mettre à jour ${todo} virement${todo > 1 ? 's' : ''}`;
@@ -7848,14 +8363,15 @@ function applyPayPlan() {
   if (!history[currentMonth]) history[currentMonth] = [];
   let created = 0, updated = 0;
   plan.lines.forEach(l => {
-    if (l.status === 'ok') return;
+    if (l.status !== 'absent' && l.status !== 'diff') return;
+    if (plan.cfg && (l.kind !== 'virement' || !(l.amount > 0) || !l.dest)) return;
     if (l.status === 'diff') {
       const tid = l.existing.transferId;
       history[currentMonth].forEach(e => { if (e.transferId === tid) e.amount = l.amount; });
       updated++;
       return;
     }
-    pushTransfer(currentMonth, date, l.step === 2 ? 'Versement épargne' : 'Virement jour de paie', l.amount, l.source, l.dest, { planKey: l.key });
+    pushTransfer(currentMonth, date, plan.cfg ? l.label : l.step === 2 ? 'Versement épargne' : 'Virement jour de paie', l.amount, l.source, l.dest, { planKey: l.key });
     created++;
   });
   if (created || updated) saveHistory();
@@ -7889,10 +8405,10 @@ function computeForecast(accId, month) {
   });
   const payDate = dateForDayInPeriod(month, cycleStartDay);
   computePayPlan(month).lines.forEach(l => {
-    if (l.status !== 'absent') return;
+    if (l.status !== 'absent' && l.status !== 'part') return;
     if (recurring.some(r => r.type === 'transfer' && r.account === l.source && r.toAccount === l.dest)) return;
-    if (l.source === accId) pendingEv.push({ date: payDate, delta: -l.amount, pending: true });
-    if (l.dest === accId) pendingEv.push({ date: payDate, delta: l.amount, pending: true });
+    if (l.source === accId) pendingEv.push({ date: payDate, delta: -l.pending, pending: true });
+    if (l.dest === accId) pendingEv.push({ date: payDate, delta: l.pending, pending: true });
   });
   const all = ev.concat(pendingEv).sort((a, b) => a.date.localeCompare(b.date) || b.delta - a.delta);
   let bal = opening, min = opening, minDate = null;
@@ -8575,8 +9091,8 @@ function updateCharts() {
 }
 
 const LAST_MODIFIED_KEY = 'budget-last-modified-v1';
-const APP_VERSION_DATE = '2026-12-13';
-const APP_REVISION = 43; // several updates the same day: tells them apart at the bottom of the page
+const APP_VERSION_DATE = '2026-12-25';
+const APP_REVISION = 44; // several updates the same day: tells them apart at the bottom of the page
 let lastModified = null;
 let dataBaseline = null;
 let modifiedTrackingReady = false;
@@ -8599,7 +9115,7 @@ function snapshotData() {
   Object.keys(reconciliations).forEach(id => {
     if (Object.keys(reconciliations[id] || {}).length) realRecon[id] = reconciliations[id];
   });
-  return JSON.stringify([groups, realHistory, manualOpenings, acctOpenings, cycleStartDay, savingsHistory, savingsAccounts, checkingAccounts, recurring, realRecon, mortgage, payAccount, balancePoints]);
+  return JSON.stringify([groups, realHistory, manualOpenings, acctOpenings, cycleStartDay, savingsHistory, savingsAccounts, checkingAccounts, recurring, realRecon, mortgage, payAccount, balancePoints, taxData, projData, budgetCfg]);
 }
 
 function formatDateTimeFr(iso) {
@@ -8710,10 +9226,10 @@ function exportXlsx() {
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(simRows), 'Simulation');
 
-  const histRows = [['Mois', 'Date', 'Categorie', 'Compte', 'Libelle', 'Montant', 'Type', 'VirementId', 'RecurrenteId', 'EpargneId', 'PlanKey']];
+  const histRows = [['Mois', 'Date', 'Categorie', 'Compte', 'Libelle', 'Montant', 'Type', 'VirementId', 'RecurrenteId', 'EpargneId', 'PlanKey', 'BudgetId']];
   Object.keys(history).sort().forEach(month => {
     (history[month] || []).forEach(e => {
-      histRows.push([month, e.date, e.category, e.accountLabel || '', e.label, e.amount, e.type, e.transferId || '', e.recurringId || '', e.savingsAccount || '', e.planKey || '']);
+      histRows.push([month, e.date, e.category, e.accountLabel || '', e.label, e.amount, e.type, e.transferId || '', e.recurringId || '', e.savingsAccount || '', e.planKey || '', e.budget || '']);
     });
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(histRows), 'Historique');
@@ -8772,6 +9288,8 @@ function exportXlsx() {
     releveRows.push(row);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(releveRows), 'Epargne_Releves');
+
+  if (!budgetCfgEmpty()) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Cle', 'Valeur'], ['reglages', JSON.stringify(budgetCfg)]]), 'Budgets');
 
   XLSX.writeFile(wb, `budget-sauvegarde-${localToday()}.xlsx`);
   markExported();
@@ -9025,9 +9543,16 @@ function importXlsx(event) {
           if (rawXlsxSav && xlsxEntry.isTransfer) { xlsxEntry.savingsAccount = rawXlsxSav; xlsxEntry.savingsAccountLabel = savingsLabelById(rawXlsxSav); }
           const rawXlsxPlan = String(row['PlanKey'] || '').trim();
           if (rawXlsxPlan) xlsxEntry.planKey = rawXlsxPlan;
+          const rawXlsxBud = String(row['BudgetId'] || '').trim();
+          if (rawXlsxBud) xlsxEntry.budget = rawXlsxBud;
           newHistory[month].push(xlsxEntry);
         });
         history = newHistory;
+      }
+
+      if (wb.Sheets['Budgets']) {
+        const kv = XLSX.utils.sheet_to_json(wb.Sheets['Budgets'], { defval: '' }).find(r => r['Cle'] === 'reglages');
+        try { if (kv) { budgetCfg = normalizeBudgetCfg(JSON.parse(kv['Valeur'])); saveBudgetCfg(); } } catch (e) { console.warn(e); }
       }
 
       if (wb.Sheets['Recurrentes']) {
@@ -9174,8 +9699,11 @@ function applyRestoredData(restored) {
   recurring = get(RECURRING_KEY) || [];
   reconciliations = get(RECONCILIATION_KEY) || {};
   balancePoints = get(BALANCE_POINTS_KEY) || {};
-  taxData = normalizeTax(get(TAX_KEY));
-  projData = normalizeProj(get(PROJ_KEY));
+  // une sauvegarde d'avant la r44 ne contient pas ces données : on garde alors celles de l'appareil
+  if (restored[TAX_KEY] !== undefined) taxData = normalizeTax(get(TAX_KEY));
+  if (restored[PROJ_KEY] !== undefined) projData = normalizeProj(get(PROJ_KEY));
+  if (restored[BUDGETS_KEY] !== undefined) budgetCfg = normalizeBudgetCfg(get(BUDGETS_KEY));
+  try { localStorage.setItem(BUDGETS_KEY, JSON.stringify(budgetCfg)); } catch (e) { /* ignore */ }
   try { localStorage.setItem(PROJ_KEY, JSON.stringify(projData)); } catch (e) { /* ignore */ }
   try { localStorage.setItem(TAX_KEY, JSON.stringify(taxData)); } catch (e) { /* ignore */ }
   mortgage = normalizeMortgage(get(MORTGAGE_KEY));
@@ -9291,6 +9819,7 @@ function exportStandaloneHtml() {
   const seedMortgage = lit(mortgage);
   const seedReconciliation = lit(reconciliations);
   const seedBalancePoints = lit(balancePoints);
+  const seedTax = lit(taxData), seedProj = lit(projData), seedBudgets = lit(budgetCfg);
   let migRaw = null;
   try { migRaw = localStorage.getItem(MIGRATIONS_KEY); } catch (e) { /* ignore */ }
   const seedMigrations = lit(JSON.parse(migRaw || '{}'));
@@ -9308,6 +9837,7 @@ function exportStandaloneHtml() {
   if (toastClone) { toastClone.className = 'toast'; toastClone.innerHTML = ''; }
   const panelsBox = clone.querySelector('#account-tabs-container');
   if (panelsBox) panelsBox.innerHTML = '';
+  ['budgets-root', 'b503-root', 'bud-editor', 'bud-body'].forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
   let html = '<!DOCTYPE html>\n' + clone.outerHTML;
 
   const seedScript = `<script data-seed="true">(function(){try{
@@ -9324,6 +9854,9 @@ function exportStandaloneHtml() {
     localStorage.setItem(${JSON.stringify(MORTGAGE_KEY)}, ${seedMortgage});
     localStorage.setItem(${JSON.stringify(RECONCILIATION_KEY)}, ${seedReconciliation});
     localStorage.setItem(${JSON.stringify(BALANCE_POINTS_KEY)}, ${seedBalancePoints});
+    localStorage.setItem(${JSON.stringify(TAX_KEY)}, ${seedTax});
+    localStorage.setItem(${JSON.stringify(PROJ_KEY)}, ${seedProj});
+    localStorage.setItem(${JSON.stringify(BUDGETS_KEY)}, ${seedBudgets});
     localStorage.setItem(${JSON.stringify(MIGRATIONS_KEY)}, ${seedMigrations});
     ${seedLastModified ? `localStorage.setItem(${JSON.stringify(LAST_MODIFIED_KEY)}, ${seedLastModified});` : ''}
   }catch(e){}})();<\/script>\n`;
@@ -9363,6 +9896,7 @@ function clearAllData() {
   balancePoints = {};
   localStorage.removeItem(TAX_KEY); taxData = defaultTax();
   localStorage.removeItem(PROJ_KEY); projData = defaultProj();
+  localStorage.removeItem(BUDGETS_KEY); budgetCfg = defaultBudgetCfg();
   localStorage.removeItem(MIGRATIONS_KEY);
   localStorage.removeItem(ENTRY_DEFAULTS_KEY);
   localStorage.removeItem(LAST_EXPORT_KEY);
@@ -9419,7 +9953,7 @@ const SYNC_META_KEY = 'budget-sync-v1';
 const FIREBASE_VER = '12.11.0';
 const SYNC_DATA_KEYS = [GROUPS_STORAGE_KEY, STORAGE_KEY, HISTORY_STORAGE_KEY, OPENING_BALANCE_KEY, SETTINGS_KEY,
   SAVINGS_STORAGE_KEY, ACCOUNTS_STORAGE_KEY, CHECKING_ACCOUNTS_KEY, ACCOUNT_OPENING_KEY, RECURRING_KEY,
-  MORTGAGE_KEY, RECONCILIATION_KEY, BALANCE_POINTS_KEY, TAX_KEY, PROJ_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
+  MORTGAGE_KEY, RECONCILIATION_KEY, BALANCE_POINTS_KEY, TAX_KEY, PROJ_KEY, BUDGETS_KEY, MIGRATIONS_KEY, LAST_MODIFIED_KEY];
 const SYNC_PBKDF2_ITER = 210000;
 const SYNC_MAX_BYTES = 900000;
 
@@ -9498,6 +10032,7 @@ function buildSyncPayload() {
   p[BALANCE_POINTS_KEY] = JSON.stringify(balancePoints);
   p[TAX_KEY] = JSON.stringify(taxData);
   p[PROJ_KEY] = JSON.stringify(projData);
+  if (!budgetCfgEmpty()) p[BUDGETS_KEY] = JSON.stringify(budgetCfg);
   p[MIGRATIONS_KEY] = migRaw || '{}';
   if (lastModified) p[LAST_MODIFIED_KEY] = lastModified;
   return p;
